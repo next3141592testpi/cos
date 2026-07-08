@@ -1,0 +1,2869 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAFE-CAMPUS v2.0 | 통합 AI 안전 관제 플랫폼</title>
+    <!-- Tailwind CSS 라이브러리 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 구글 폰트 (Inter & Noto Sans KR, Rajdhani) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Noto+Sans+KR:wght@300;400;500;700;900&family=Rajdhani:wght@500;600;700;900&display=swap" rel="stylesheet">
+    <!-- Chart.js 로드 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome 아이콘 스타일시트 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        .tech-font {
+            font-family: 'Rajdhani', sans-serif;
+        }
+        /* 미려한 스크롤바 디자인 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        canvas {
+            image-rendering: pixelated;
+        }
+        /* 모퉁이 사각지대 애니메이션 펄스 이펙트 */
+        @keyframes border-red-pulse {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.2); box-shadow: 0 4px 15px rgba(239, 68, 68, 0.05); }
+            50% { border-color: rgba(239, 68, 68, 1); box-shadow: 0 8px 30px rgba(239, 68, 68, 0.2), inset 0 0 15px rgba(239, 68, 68, 0.1); }
+        }
+        @keyframes border-amber-pulse {
+            0%, 100% { border-color: rgba(245, 158, 11, 0.2); box-shadow: 0 4px 10px rgba(245, 158, 11, 0.05); }
+            50% { border-color: rgba(245, 158, 11, 0.8); box-shadow: 0 6px 20px rgba(245, 158, 11, 0.15), inset 0 0 10px rgba(245, 158, 11, 0.05); }
+        }
+        @keyframes border-emerald-pulse {
+            0%, 100% { border-color: rgba(16, 185, 129, 0.1); box-shadow: 0 4px 8px rgba(16, 185, 129, 0.02); }
+            50% { border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 6px 12px rgba(16, 185, 129, 0.08); }
+        }
+
+        .alert-danger-frame { animation: border-red-pulse 0.9s infinite; }
+        .alert-warning-frame { animation: border-amber-pulse 1.3s infinite; }
+        .alert-safe-frame { animation: border-emerald-pulse 2.5s infinite; }
+
+        .scanlines {
+            background: linear-gradient(
+                rgba(255, 255, 255, 0) 50%, 
+                rgba(0, 0, 0, 0.012) 50%
+            );
+            background-size: 100% 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col overflow-x-hidden antialiased">
+
+    <!-- 상단 글로벌 네비게이션 헤더 (iframe 호환성 극대화를 위해 relative z-50 지정) -->
+    <header class="bg-white border-b border-slate-200 px-6 py-4 relative z-50 shadow-sm pointer-events-auto">
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-600 text-white rounded-xl">
+                    <i class="fa-solid fa-shield-halved text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
+                        SAFE-CAMPUS <span class="text-[10px] bg-indigo-100 text-indigo-700 font-bold px-2 py-0.5 rounded-full">v2.0 AI-Edge Core</span>
+                    </h1>
+                    <p class="text-xs text-slate-500">인공지능 실시간 이상행동 감지 및 모퉁이 사각지대 지능형 보행안내 통합 관제 시스템 <span class="hidden md:inline-block text-[10px] bg-slate-100 text-slate-500 font-medium px-2 py-0.5 rounded ml-2 border border-slate-200"><kbd class="font-sans font-bold">←</kbd> / <kbd class="font-sans font-bold">→</kbd> 키로 탭 이동</span></p>
+                </div>
+            </div>
+            
+            <!-- 탭 전환 및 사운드 제어 -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="bg-slate-100 p-1 rounded-xl flex items-center gap-1">
+                    <button id="tab-live-btn" onclick="switchTab('live')" class="px-3.5 py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all duration-200">
+                        <i class="fa-solid fa-table-cells-large mr-1.5"></i> 종합 관제 그리드
+                    </button>
+                    <button id="tab-corner-btn" onclick="switchTab('corner')" class="px-3.5 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all duration-200">
+                        <i class="fa-solid fa-arrows-split-up-and-left mr-1.5"></i> 사각지대 집중모드
+                    </button>
+                    <button id="tab-map-btn" onclick="switchTab('map')" class="px-3.5 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all duration-200">
+                        <i class="fa-solid fa-map-location-dot mr-1.5"></i> 평면도 위험 히트맵
+                    </button>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <!-- Dynamic audio alert broadcasting indicator -->
+                    <div id="audioWaveBadge" class="hidden px-2.5 py-1.5 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center gap-1.5 text-xs text-red-600 animate-bounce">
+                        <span class="animate-ping">📢</span>
+                        <span class="font-extrabold tech-font text-[9px] tracking-wider">AI AUDIO BROADCASTING</span>
+                    </div>
+                    <button id="soundToggleBtn" onclick="toggleAudioSystem()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 transition-all flex items-center gap-1.5 shadow-sm">
+                        <span id="soundIcon">🔊</span> <span id="soundText">경고음 켜짐</span>
+                    </button>
+                    <button id="sound-welcome-btn" onclick="playWelcomeChime()" class="bg-indigo-600 text-white hover:bg-indigo-700 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm transition-all flex items-center gap-1.5">
+                        <i id="audio-icon" class="fa-solid fa-volume-high"></i> 개시음 재생
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 메인 대시보드 본체 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 md:px-6 grid grid-cols-1 lg:grid-cols-4 gap-6">
+        
+        <!-- 왼쪽 관제실 영역 (3개 컬럼 차지) -->
+        <div class="lg:col-span-3 flex flex-col gap-6">
+            
+            <!-- 탭 1: 종합 CCTV 관제 그리드 + 모퉁이 사각지대 퀵 요약 카드 -->
+            <div id="tab-live-view" class="space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center gap-2.5">
+                        <span class="relative flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                        </span>
+                        <div>
+                            <h2 class="text-xs font-black text-slate-800 uppercase tracking-wider">CCTV 종합 모니터링 시스템 (11개 채널 실시간 추론)</h2>
+                            <p class="text-[11px] text-slate-500 mt-0.5">학교 복도/계단 순환 관제 시스템 및 Edge 단말 AI 노드 실시간 연동</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <div class="bg-indigo-50 border border-indigo-100 px-3 py-1.5 rounded-xl font-bold text-slate-600">
+                            총 상주 인원: <span id="global-student-count" class="font-extrabold text-indigo-600">0</span>명
+                        </div>
+                        <div class="bg-amber-50 border border-amber-100 px-3 py-1.5 rounded-xl font-bold text-slate-600 flex items-center gap-1.5">
+                            사각지대 충돌위험: <span id="summary-risk-percent" class="font-black text-amber-600 tech-font">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 모퉁이 사각지대 AI Edge 퀵 프리뷰 파트 (CCTV 그리드 전면 최상단 하이라이트) -->
+                <div id="corner-quick-preview-card" onclick="switchTab('corner')" class="bg-indigo-950 text-white rounded-3xl p-4 border border-indigo-800 shadow-lg hover:shadow-indigo-100 cursor-pointer transition-all duration-300 flex flex-col md:flex-row gap-4 justify-between items-center group">
+                    <div class="flex items-center gap-4 w-full md:w-auto">
+                        <div class="p-3 bg-indigo-900/80 rounded-2xl text-amber-400 group-hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-arrows-split-up-and-left text-2xl animate-pulse"></i>
+                        </div>
+                        <div>
+                            <span class="text-[10px] bg-amber-500/20 text-amber-300 font-extrabold px-2 py-0.5 rounded-md tracking-wider uppercase tech-font">Edge Node CAM-11 Active</span>
+                            <h3 class="text-sm font-bold mt-1 text-slate-100">모퉁이 사각지대 지능형 안전안내 카메라 (집중 관제 대상)</h3>
+                            <p class="text-xs text-indigo-200 mt-0.5">서행 및 양보 유도, 거리 감응형 사이렌 및 다이내믹 3D HUD 작동 중</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end">
+                        <div class="text-right hidden sm:block">
+                            <span class="text-[10px] text-indigo-300 block">REAL-TIME TRAFFIC</span>
+                            <span class="text-xs font-semibold text-slate-200" id="preview-actors-count">0명의 보행자 감지</span>
+                        </div>
+                        <span class="text-xs font-bold bg-indigo-800 group-hover:bg-indigo-700 px-4 py-2.5 rounded-xl transition-all">
+                            실시간 정밀 관제 화면 이동 <i class="fa-solid fa-arrow-right ml-1"></i>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- 10개 카메라 그리드 시스템 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="cctv-grid">
+                    <!-- CCTV 카드들이 자바스크립트로 자동 생성됩니다. -->
+                </div>
+            </div>
+
+            <!-- 탭 2: 모퉁이 사각지대 정밀 관제 모드 -->
+            <div id="tab-corner-view" class="hidden space-y-6">
+                <!-- AI 입체 뷰 및 2D 맵 (2:1 / 상하 배치 구조) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- 입체 원근 카메라 피드 (왼쪽 2개 컬럼 차지) -->
+                    <div class="lg:col-span-2 flex flex-col gap-4">
+                        <div id="cameraDeviceBorder" class="bg-white border-4 rounded-3xl p-5 shadow-xl flex flex-col gap-3 transition-all duration-300 alert-safe-frame border-slate-200">
+                            <!-- 헤더 상태바 -->
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                                    <span class="text-xs font-bold text-slate-600 tracking-wider tech-font">AI_SCHOOL_CORRIDOR_MONITOR_11 (CORNER-SENTRY)</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <div id="riskLevelBadge" class="bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2.5 py-0.5 rounded text-[10px] font-black tracking-wider transition-all">
+                                        SAFE MONITORING
+                                    </div>
+                                    <span class="text-[11px] text-slate-400 tech-font" id="corner-timestamp">2026-05-31 15:16:10</span>
+                                </div>
+                            </div>
+
+                            <!-- 3D 원근 HUD 캔버스 -->
+                            <div class="relative bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 w-full shadow-inner" style="aspect-ratio: 16/10;">
+                                <canvas id="cameraCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                                <div class="absolute inset-0 pointer-events-none scanlines opacity-30"></div>
+
+                                <!-- HUD 시스템 정보 -->
+                                <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-xs px-3 py-2 rounded-xl border border-slate-200 text-[11px] flex flex-col gap-0.5 pointer-events-none text-slate-700 shadow-sm">
+                                    <span>DEVICE: <strong class="text-slate-900 tech-font">AI CORNER SENTRY v2</strong></span>
+                                    <span>ENGINE: <strong class="text-indigo-600 tech-font">YOLOv9-Pose-v3</strong></span>
+                                    <span>PROTOCOL: <strong class="text-emerald-600 tech-font">ACTIVE INTERACTIVE DEFENSE</strong></span>
+                                </div>
+
+                                <div class="absolute bottom-4 left-4 right-4 flex justify-between items-center pointer-events-none">
+                                    <div class="bg-white/95 backdrop-blur-xs px-3 py-2 rounded-xl border border-slate-200 text-[10px] text-slate-600 flex items-center gap-2 shadow-sm">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-ping"></span>
+                                        <span><strong>교차 예견 감지 기동:</strong> 뛰어가는 보행자 식별 시 모퉁이 근접 전에 AI 가 서행 경보 수칙을 자동 송출합니다.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 모퉁이 퀵 컨트롤 버튼 -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-1">
+                                <button id="spawnBtn" class="bg-indigo-600 hover:bg-indigo-700 text-white py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm">
+                                    <span>🚶</span> 학생 자동 진입 (4~10 km/h 무작위 속도)
+                                </button>
+                                <button id="simClearBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold py-3 px-4 rounded-2xl text-xs transition shadow-sm">
+                                    🧹 모퉁이 골목길 비우기 (Clear)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 탑다운 2D 레이더 센서 맵 (우측 1개 컬럼 차지) -->
+                    <div class="lg:col-span-1 flex flex-col gap-4">
+                        <div id="radarDeviceBorder" class="bg-white border-4 rounded-3xl p-5 shadow-xl flex flex-col gap-3 transition-all duration-300 alert-safe-frame border-slate-200 h-full justify-between">
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse"></span>
+                                        <span class="text-xs font-bold text-slate-600 tracking-wider tech-font">AI_SPATIAL_RADAR_MAP</span>
+                                    </div>
+                                    <span class="text-[9px] bg-slate-100 text-slate-500 px-2 py-0.5 rounded font-black tracking-wider tech-font">TELEMETRY</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500">실시간 교차 공간상의 속도 센싱 데이터</p>
+                            </div>
+
+                            <!-- 레이더 캔버스 -->
+                            <div class="relative bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 w-full shadow-inner flex-1 my-3 min-h-[220px]">
+                                <canvas id="radarCanvas" class="w-full h-full block"></canvas>
+                                <div class="absolute inset-0 pointer-events-none scanlines opacity-20"></div>
+                            </div>
+
+                            <!-- 시뮬레이션 제어 스위치 -->
+                            <div class="space-y-3 pt-3 border-t border-slate-100">
+                                <div class="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-100">
+                                    <div>
+                                        <span class="text-[11px] font-bold block text-slate-800">교통 흐름 자동 활성</span>
+                                        <span class="text-[9px] text-slate-500">교차로 학생 자동 스폰</span>
+                                    </div>
+                                    <button id="autoRunBtn" class="bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition">
+                                        자동 생성 ON
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 사각지대 실시간 정보 및 상세 수치 분석 디스크립터 -->
+                <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider">실시간 교차 충돌 위험지수</h4>
+                            <span id="riskPercent" class="text-base font-black text-emerald-600 tech-font">0%</span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-3 border border-slate-200 p-0.5 overflow-hidden">
+                            <div id="riskBar" class="bg-gradient-to-r from-emerald-500 via-amber-500 to-red-500 h-full rounded-full transition-all duration-150" style="width: 0%"></div>
+                        </div>
+                        <p class="text-[10px] text-slate-400 mt-2">두 보행자 간의 도착 예정시간(TTC) 및 누진 거리 융합 안전 스코어</p>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <span class="text-[10px] font-bold text-slate-400 tracking-wider uppercase">AI MULTI-TARGET COGNITION (TARGET A)</span>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60 flex flex-col gap-1 text-[11px]">
+                            <div class="flex justify-between">
+                                <span class="text-amber-600 font-bold"><i class="fa-solid fa-person mr-1"></i> TARGET A (왼쪽 길)</span>
+                                <span id="lockTypeA" class="font-bold text-slate-700">스캔 중</span>
+                            </div>
+                            <div class="flex justify-between mt-1 text-slate-500 text-[10px]">
+                                <span id="lockStateA">상태: -</span>
+                                <span id="lockDistA">거리: -</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                        <span class="text-[10px] font-bold text-slate-400 tracking-wider uppercase">AI MULTI-TARGET COGNITION (TARGET B)</span>
+                        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/60 flex flex-col gap-1 text-[11px]">
+                            <div class="flex justify-between">
+                                <span class="text-sky-600 font-bold"><i class="fa-solid fa-person mr-1"></i> TARGET B (오른쪽 길)</span>
+                                <span id="lockTypeB" class="font-bold text-slate-700">스캔 중</span>
+                            </div>
+                            <div class="flex justify-between mt-1 text-slate-500 text-[10px]">
+                                <span id="lockStateB">상태: -</span>
+                                <span id="lockDistB">거리: -</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="warningMessageBox" class="p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 text-xs flex items-start gap-3 text-emerald-600 transition-all shadow-inner">
+                    <span class="text-xl mt-0.5">🛡️</span>
+                    <div>
+                        <p class="font-black text-sm" id="warnBoxTitle">교차로 진입 정상 모니터링</p>
+                        <p class="text-[11px] text-slate-500 mt-1" id="warnBoxDesc">골목 교차 구역으로 무단 진입하는 고속 위험 타겟이 감지되지 않았습니다. 안전 통행 상태 유지 중.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 탭 3: 학교 안전 위험 지도 및 차트 통계 -->
+            <div id="tab-map-view" class="hidden space-y-6">
+                <!-- 2D 평면도 및 사고 이력 통합 패널 (2:1 구조) -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- 2D 평면 건축 설계도 위험 Heatmap (왼쪽 2개 컬럼 차지) -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-900 text-sm">학교 평면 동선 안전 위험도 (Real-time Heatmap)</h3>
+                                <p class="text-xs text-slate-500">구역을 클릭하면 발생한 사고 기록이 상세 타임라인으로 우측에 실시간으로 동기화됩니다.</p>
+                            </div>
+                            
+                            <!-- 가상 데이터 주입용 단일 버튼 -->
+                            <div class="flex items-center gap-2">
+                                <button onclick="injectDummyData()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3 py-1.5 rounded-lg border border-slate-200 transition-all">
+                                    <i class="fa-solid fa-database mr-1"></i> 데이터 무작위 주입
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- L형 구조 단일 정밀 도면 뷰 -->
+                        <div id="map-blueprint-layout" class="space-y-4 select-none">
+                            <!-- 1층 본관 구역도 -->
+                            <div class="border border-slate-200/80 rounded-xl p-3.5 bg-slate-50/50">
+                                <div class="text-[10px] font-bold text-slate-400 mb-2 flex items-center gap-1.5 uppercase tracking-wide">
+                                    <i class="fa-solid fa-layer-group text-indigo-500"></i> 본관 1층 평면 배치도
+                                </div>
+                                <div class="relative w-full bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col gap-2">
+                                    <!-- 상단 가상 배치 객실 -->
+                                    <div class="grid grid-cols-5 gap-1.5 text-[9px] text-slate-400 text-center font-medium">
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">교무실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">행정실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">1학년 1반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">1학년 2반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">보건실</div>
+                                    </div>
+                                    <!-- 실시간 연동 핵심 CCTV 라인 -->
+                                    <div class="grid grid-cols-12 gap-1.5 h-11 items-center">
+                                        <div id="heat-CAM-06" onclick="selectMapZone('CAM-06')" class="col-span-2 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>계단 1</span>
+                                            <span id="heat-count-CAM-06" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-01" onclick="selectMapZone('CAM-01')" class="col-span-3 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>복도 1</span>
+                                            <span id="heat-count-CAM-01" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-02" onclick="selectMapZone('CAM-02')" class="col-span-2 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>복도 2</span>
+                                            <span id="heat-count-CAM-02" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-03" onclick="selectMapZone('CAM-03')" class="col-span-3 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>복도 3</span>
+                                            <span id="heat-count-CAM-03" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-07" onclick="selectMapZone('CAM-07')" class="col-span-2 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>계단 2</span>
+                                            <span id="heat-count-CAM-07" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2층 본관 구역도 -->
+                            <div class="border border-slate-200/80 rounded-xl p-3.5 bg-slate-50/50">
+                                <div class="text-[10px] font-bold text-slate-400 mb-2 flex items-center gap-1.5 uppercase tracking-wide">
+                                    <i class="fa-solid fa-layer-group text-indigo-500"></i> 본관 2층 평면 배치도
+                                </div>
+                                <div class="relative w-full bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col gap-2">
+                                    <div class="grid grid-cols-5 gap-1.5 text-[9px] text-slate-400 text-center font-medium">
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">과학실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">도서실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">2학년 1반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">2학년 2반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">컴퓨터실</div>
+                                    </div>
+                                    <div class="grid grid-cols-12 gap-1.5 h-11 items-center">
+                                        <div class="col-span-2 h-full rounded-lg border border-dashed border-slate-200 flex flex-col justify-center items-center text-[9px] text-slate-300">
+                                            Lobby
+                                        </div>
+                                        <div id="heat-CAM-04" onclick="selectMapZone('CAM-04')" class="col-span-4 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>복도 4</span>
+                                            <span id="heat-count-CAM-04" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-08" onclick="selectMapZone('CAM-08')" class="col-span-2 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>계단 3</span>
+                                            <span id="heat-count-CAM-08" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-05" onclick="selectMapZone('CAM-05')" class="col-span-4 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>복도 5</span>
+                                            <span id="heat-count-CAM-05" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3층 신관 및 체육관 연결로 구역도 -->
+                            <div class="border border-slate-200/80 rounded-xl p-3.5 bg-slate-50/50">
+                                <div class="text-[10px] font-bold text-slate-400 mb-2 flex items-center gap-1.5 uppercase tracking-wide">
+                                    <i class="fa-solid fa-layer-group text-indigo-500"></i> 신관 3층 및 체육관 연결로
+                                </div>
+                                <div class="relative w-full bg-white border border-slate-200 rounded-lg p-2.5 flex flex-col gap-2">
+                                    <div class="grid grid-cols-5 gap-1.5 text-[9px] text-slate-400 text-center font-medium">
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">미술실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">음악실</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">3학년 1반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40">3학년 2반</div>
+                                        <div class="bg-slate-100/50 py-1 rounded border border-slate-200/40 flex items-center justify-center gap-1">대강당 (Gym)</div>
+                                    </div>
+                                    <div class="grid grid-cols-12 gap-1.5 h-11 items-center">
+                                        <div id="heat-CAM-09" onclick="selectMapZone('CAM-09')" class="col-span-3 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>계단 4 (신관)</span>
+                                            <span id="heat-count-CAM-09" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <div id="heat-CAM-10" onclick="selectMapZone('CAM-10')" class="col-span-4 h-full rounded-lg border-2 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200">
+                                            <span>연결통로 (5)</span>
+                                            <span id="heat-count-CAM-10" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                        <!-- 모퉁이 사각지대 CAM-11 평면도상에 시각적 추가 통합 -->
+                                        <div id="heat-CAM-11" onclick="selectMapZone('CAM-11')" class="col-span-5 h-full rounded-lg border-2 border-indigo-300 flex flex-col justify-center items-center text-[10px] cursor-pointer transition-all duration-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-bold">
+                                            <span>사각지대 (CAM-11)</span>
+                                            <span id="heat-count-CAM-11" class="font-bold text-[9px]">0건</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 오른쪽: 특정 구역 상세 사고 이력 조회 타임라인 -->
+                    <div class="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between h-[360px]">
+                        <div>
+                            <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> 구역별 상세 사고 이력
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-1">지도의 특정 구역을 클릭하면 최근 발생한 사고 기록이 상세 타임라인으로 우측에 실시간으로 동기화됩니다.</p>
+                        </div>
+                        
+                        <div id="zone-history-content" class="flex-1 overflow-y-auto space-y-2 text-xs mt-4 pr-1">
+                            <div class="h-full flex flex-col items-center justify-center text-slate-400 py-10">
+                                <i class="fa-solid fa-map-pin text-3xl mb-2 text-slate-300 animate-bounce"></i>
+                                <p class="text-center font-medium">조회할 구역을 지도에서 선택해 주세요.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 통계 차트 그리드 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <h3 class="font-bold text-slate-900 text-sm mb-4">CCTV 구역별 누적 이상 횟수</h3>
+                        <div class="h-64 flex items-center justify-center">
+                            <canvas id="barChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <h3 class="font-bold text-slate-900 text-sm mb-4">이상 행동 종류별 검출 비중</h3>
+                        <div class="h-64 flex items-center justify-center">
+                            <canvas id="pieChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 우측 관제 및 컨트롤 사이드바 -->
+        <div class="lg:col-span-1 space-y-6">
+            
+            <!-- 실시간 AI 추론 피드백 로그 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col h-[300px]">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="font-bold text-slate-900 text-xs flex items-center gap-2 uppercase tracking-wider">
+                        <i class="fa-solid fa-terminal text-indigo-500"></i> AI 분석 인퍼런스 로그
+                    </h3>
+                    <button onclick="clearInferenceLogs()" class="text-[10px] text-slate-400 hover:text-slate-600 font-semibold uppercase">비우기</button>
+                </div>
+                <div id="inference-log-box" class="flex-1 overflow-y-auto space-y-2.5 text-xs text-slate-600 pr-1">
+                    <div class="bg-slate-50 border border-slate-100 rounded-lg p-2.5">
+                        <span class="text-[10px] font-semibold text-indigo-600 block">SYSTEM LOG</span>
+                        CCTV AI 객체 모니터링 분석 엔진이 가동 상태입니다.
+                    </div>
+                </div>
+            </div>
+
+            <!-- 교무처 긴급 핫라인 상태창 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <h3 class="font-bold text-slate-900 text-xs flex items-center gap-2 uppercase tracking-wider">
+                    <i class="fa-solid fa-phone-volume text-rose-500"></i> 교무처 비상 연동 모듈
+                </h3>
+                <div class="space-y-2.5">
+                    <div id="hotline-main" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/60 transition-all">
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-800">1층 통합 교무실</span>
+                            <span id="hotline-main-sub" class="text-[10px] text-slate-500">대기 중 (정상 상태)</span>
+                        </div>
+                        <span id="hotline-main-status" class="w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white shadow-sm"></span>
+                    </div>
+                    <div id="hotline-year" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/60 transition-all">
+                        <div>
+                            <span class="block text-xs font-semibold text-slate-800">2층 학년 교과연구실</span>
+                            <span id="hotline-year-sub" class="text-[10px] text-slate-500">대기 중 (정상 상태)</span>
+                        </div>
+                        <span id="hotline-year-status" class="w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white shadow-sm"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CCTV 구역 수동 통합 제어기 (상황 세부 버튼 전면 배치) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-xs flex items-center gap-2 uppercase tracking-wider">
+                        <i class="fa-solid fa-sliders text-indigo-500"></i> CCTV 구역 수동 제어기
+                    </h3>
+                </div>
+                
+                <div class="space-y-3">
+                    <div class="space-y-1.5">
+                        <label class="block text-xs font-medium text-slate-700">대상 카메라 채널 선택</label>
+                        <select id="injector-cam-select" class="w-full bg-slate-50 border border-slate-200 text-xs rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium">
+                            <option value="CAM-01">CAM-01 | 복도 1</option>
+                            <option value="CAM-02">CAM-02 | 복도 2</option>
+                            <option value="CAM-03">CAM-03 | 복도 3</option>
+                            <option value="CAM-04">CAM-04 | 복도 4</option>
+                            <option value="CAM-05">CAM-05 | 복도 5</option>
+                            <option value="CAM-06">CAM-06 | 계단 1</option>
+                            <option value="CAM-07">CAM-07 | 계단 2</option>
+                            <option value="CAM-08">CAM-08 | 계단 3</option>
+                            <option value="CAM-09">CAM-09 | 계단 4</option>
+                            <option value="CAM-10">CAM-10 | 계단 5</option>
+                            <option value="CAM-11">CAM-11 | 모퉁이 사각지대</option>
+                        </select>
+                        <p class="text-[10px] text-slate-400">※ 모니터링 격자 화면의 CCTV 구역을 마우스로 직접 클릭하셔도 대상 채널로 즉시 매핑됩니다.</p>
+                    </div>
+
+                    <!-- 단계별 상황 강제 유발 -->
+                    <div class="space-y-2 pt-2 border-t border-slate-100">
+                        <span class="block text-xs font-medium text-slate-700">이상 행동 상황 주입 (단계 자동 매핑)</span>
+                        <div class="space-y-1.5">
+                            <button onclick="injectSpecificIncident(1, 'run')" class="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold rounded-xl text-left flex justify-between items-center transition-all">
+                                <span><i class="fa-solid fa-person-running mr-1.5"></i> 질주 거동 감지</span>
+                                <span class="text-[10px] bg-amber-100 px-1.5 py-0.5 rounded text-amber-900 font-semibold">1단계</span>
+                            </button>
+                            <button onclick="injectSpecificIncident(2, 'slip')" class="w-full py-2 px-3 bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-800 text-xs font-bold rounded-xl text-left flex justify-between items-center transition-all">
+                                <span><i class="fa-solid fa-person-falling mr-1.5"></i> 미끄러짐 낙상 의심</span>
+                                <span class="text-[10px] bg-orange-100 px-1.5 py-0.5 rounded text-orange-900 font-semibold">2단계</span>
+                            </button>
+                            <div class="grid grid-cols-1 gap-1.5">
+                                <button onclick="injectSpecificIncident(3, 'collision')" class="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl text-left flex justify-between items-center transition-all">
+                                    <span><i class="fa-solid fa-people-arrows mr-1.5"></i> 비상: 고속 충돌 사고</span>
+                                    <span class="text-[10px] bg-rose-100 px-1.5 py-0.5 rounded text-rose-900 font-semibold">3단계</span>
+                                </button>
+                                <button onclick="injectSpecificIncident(3, 'fall')" class="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl text-left flex justify-between items-center transition-all">
+                                    <span><i class="fa-solid fa-user-injured mr-1.5"></i> 비상: 고위험 낙상 전도</span>
+                                    <span class="text-[10px] bg-rose-100 px-1.5 py-0.5 rounded text-rose-900 font-semibold">3단계</span>
+                                </button>
+                                <button onclick="injectSpecificIncident(3, 'scuffle')" class="w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-800 text-xs font-bold rounded-xl text-left flex justify-between items-center transition-all">
+                                    <span><i class="fa-solid fa-hand-fist mr-1.5"></i> 비상: 신체 대치/몸싸움</span>
+                                    <span class="text-[10px] bg-rose-100 px-1.5 py-0.5 rounded text-rose-900 font-semibold">3단계</span>
+                                </button>
+                            </div>
+                        </div>
+                        <button onclick="resetZoneIncident()" class="w-full mt-1.5 py-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl text-center transition-all">
+                            선택 구역 정상 상태 복구
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 3단계 긴급 비상 모달 -->
+    <div id="emergency-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-3xl border border-rose-100 max-w-md w-full p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="p-3 bg-rose-50 rounded-2xl animate-pulse">
+                    <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                </div>
+                <div>
+                    <h4 class="text-base font-bold text-slate-900">3단계 비상대책 프로토콜 가동</h4>
+                    <p class="text-xs text-rose-500">본교무처 긴급 안전 출동 신호 발생됨</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs text-slate-600 space-y-2">
+                <p><strong>발생 시간:</strong> <span id="modal-time">2026-05-31 15:16:10</span></p>
+                <p><strong>발생 위치:</strong> <span id="modal-loc" class="font-bold text-slate-900">CAM-03 구역 관제 영역</span></p>
+                <p><strong>판독 상황:</strong> <span id="modal-type" class="text-rose-600 font-bold">인명 격투 및 낙상 사고 검출</span></p>
+                <div class="pt-2 border-t border-slate-200/60 flex items-center gap-2 text-[10px] text-emerald-600 font-semibold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    근처 교무처 현장 지원팀 즉각 출동 중
+                </div>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="dismissEmergency()" class="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-2xl shadow-lg transition-all">
+                    확인 및 현장 통제 완료
+                </button>
+                <button onclick="dismissEmergencySilent()" class="py-3 px-5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-2xl transition-all">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 하단 푸터 통합 -->
+    <footer class="bg-white border-t border-slate-200 py-5 px-6 mt-auto">
+        <div class="max-w-7xl mx-auto w-full flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="text-xs text-slate-400">
+                © 2026 SAFE-CAMPUS 통합 AI 안전 관제 솔루션 (YOLOv9 및 Multi-Target Telemetry 융합 엔진 탑재)
+            </div>
+            <div class="flex gap-4 text-xs text-slate-500">
+                <span>사각지대 AI 안전 경보 감속 예방 건수: <strong id="preventedCounter" class="text-emerald-600 tech-font font-black">0</strong>회</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- 통합 시뮬레이션 및 오디오 제어 스크립트 -->
+    <script>
+        // 글로벌 사운드 제어용 싱글 Audio Context
+        let audioCtx = null;
+        let isChimePlayed = false;
+        let isSoundEnabled = true;
+        let lastBeepTime = 0;
+        
+        // 3단계 비상 사이렌 제어 노드 저장용 전역 변수
+        let sirenOsc = null;
+        let sirenOsc2 = null;
+        let sirenModulator = null;
+        let sirenGain = null;
+
+        // 시스템 탭 제어 ('live', 'corner', 'map')
+        let currentTab = 'live';
+        const TABS_LIST = ['live', 'corner', 'map']; // 키보드 탐색을 위한 탭 목록 상수 정의
+        
+        // 선택된 안전 지도 구역 ID
+        let selectedMapZoneId = null;
+        // 최우선 예의주시 구역 기록 트래킹
+        let currentTopZoneId = null;
+
+        // 11번째 사각지대 카메라를 포함한 CAMERAS 구조체 데이터베이스 구성
+        const CAMERAS = [
+            { id: 'CAM-01', name: '복도 1 (1층 서편)', type: 'corridor', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'collision' },
+            { id: 'CAM-02', name: '복도 2 (1층 중앙)', type: 'corridor', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'fall' },
+            { id: 'CAM-03', name: '복도 3 (1층 동편)', type: 'corridor', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 2, lastIncidentTime: Date.now(), activeScenario: 'scuffle', incidentsList: [
+                { date: '2026-05-31', time: '13:02:11', level: 2, type: 'slip', desc: '2단계 (낙상/전도 의심)' },
+                { date: '2026-05-31', time: '13:03:05', level: 1, type: 'run', desc: '1단계 (질주 거동 감지)' }
+            ] },
+            { id: 'CAM-04', name: '복도 4 (2층 서편)', type: 'corridor', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'collision' },
+            { id: 'CAM-05', name: '복도 5 (2층 동편)', type: 'corridor', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'fall' },
+            { id: 'CAM-06', name: '계단 1 (본관 서측)', type: 'stairs', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'collision' },
+            { id: 'CAM-07', name: '계단 2 (본관 동측)', type: 'stairs', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 2, lastIncidentTime: Date.now(), activeScenario: 'scuffle', incidentsList: [
+                { date: '2026-05-31', time: '13:01:40', level: 1, type: 'run', desc: '1단계 (질주 거동 감지)' },
+                { date: '2026-05-31', time: '13:03:45', level: 2, type: 'slip', desc: '2단계 (낙상/전도 의심)' }
+            ] },
+            { id: 'CAM-08', name: '계단 3 (본관 중앙)', type: 'stairs', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'fall' },
+            { id: 'CAM-09', name: '계단 4 (신관 남동)', type: 'stairs', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'collision' },
+            { id: 'CAM-10', name: '계단 5 (연결 통로)', type: 'stairs', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'scuffle' },
+            { id: 'CAM-11', name: '사각지대 (교차 통로)', type: 'corner', dangerLevel: 0, count: 0, students: [], latestIncidentType: null, accidentCount: 0, incidentsList: [], lastIncidentTime: 0, activeScenario: 'collision' }
+        ];
+
+        // 유형별 한글 설명 매핑
+        const INCIDENTS_TEXT = {
+            'run': '1단계 (질주 거동 감지)',
+            'slip': '2단계 (낙상/전도 의심)',
+            'fight': '3단계 (비상 사고 발생)'
+        };
+
+        // 통계용 전역 카운터
+        let globalStatistics = {
+            run: 4,
+            slip: 3,
+            fight: 0
+        };
+
+        // 차트 인스턴스 전역 저장
+        let barChartInst = null;
+        let pieChartInst = null;
+
+        // 인체 객체 ID 카운터
+        let nextStudentNum = 101;
+
+        // -------------------------------------------------------------
+        // 모퉁이 사각지대 특화 모듈 변수군 설정 (두 번째 앱의 데이터)
+        // -------------------------------------------------------------
+        const cameraCanvas = document.getElementById('cameraCanvas');
+        const ctxCorner = cameraCanvas.getContext('2d');
+        const radarCanvas = document.getElementById('radarCanvas');
+        const rCtx = radarCanvas.getContext('2d');
+
+        const V_WIDTH = 800;
+        const V_HEIGHT = 500;
+
+        let autoRun = true;
+        let totalPreventedCount = 0;
+        let spawnTimer = 0;
+        let smoothedRisk = 0;
+
+        let actors = []; // 사각지대용 보행자 배열
+        let actorIdCounter = 0;
+
+        const SPEED_PROFILES = {
+            student: { min: 1.11, max: 2.78, icon: '🚶', title: '학생', color: '#10b981' }
+        };
+
+        // 사각지대 3D 퍼스펙티브 꼭짓점 좌표계 정의
+        const APEX = { x: 400, y: 230 }; 
+        const PATH_LEFT = {
+            start: { x: 140, y: 270 },
+            mid: { x: 330, y: 380 },
+            end: { x: 570, y: 270 }
+        };
+        const PATH_RIGHT = {
+            start: { x: 660, y: 270 },
+            mid: { x: 470, y: 380 },
+            end: { x: 230, y: 270 }
+        };
+
+        // 앱 부팅 및 레이아웃 건설
+        window.onload = function() {
+            buildCameraGrid();
+            initializeSimulations();
+            initCharts();
+            resizeCanvases();
+            
+            // 사각지대 초기 보행자 배치
+            triggerSpawn('student', 1); 
+            triggerSpawn('student', 2);
+
+            // 주기적 타임스탬프 갱신
+            setInterval(() => {
+                const now = new Date();
+                const timeStr = now.toISOString().replace('T', ' ').substring(0, 19);
+                const stamp1 = document.getElementById('timestamp');
+                const stamp2 = document.getElementById('corner-timestamp');
+                if (stamp1) stamp1.textContent = timeStr;
+                if (stamp2) stamp2.textContent = timeStr;
+            }, 1000);
+
+            // 단일 통합 프레임 연동 개시
+            requestAnimationFrame(renderLoop);
+        };
+
+        // 화살표 키를 활용한 탭 전환 이벤트 리스너 추가
+        window.addEventListener('keydown', function(e) {
+            // 현재 활성화된(Focus) 요소가 입력창(input), 선택박스(select), 텍스트영역(textarea)일 경우 이벤트 수신 제외
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            if (activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA') {
+                return; 
+            }
+
+            if (e.key === 'ArrowLeft') {
+                e.preventDefault(); // 웹 브라우저의 기본 수평 스크롤링 기능 차단
+                const currentIndex = TABS_LIST.indexOf(currentTab);
+                const prevIndex = (currentIndex - 1 + TABS_LIST.length) % TABS_LIST.length;
+                switchTab(TABS_LIST[prevIndex]);
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                const currentIndex = TABS_LIST.indexOf(currentTab);
+                const nextIndex = (currentIndex + 1) % TABS_LIST.length;
+                switchTab(TABS_LIST[nextIndex]);
+            }
+        });
+
+        // 창 크기 변경 시 사각지대 캔버스 비율 조절
+        window.addEventListener('resize', resizeCanvases);
+
+        function resizeCanvases() {
+            cameraCanvas.width = V_WIDTH; 
+            cameraCanvas.height = V_HEIGHT;
+            radarCanvas.width = V_WIDTH; 
+            radarCanvas.height = 300;
+        }
+
+        // 웰컴 차임 연동
+        function playWelcomeChime() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const freqs = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+                freqs.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.15);
+                    
+                    gain.gain.setValueAtTime(0, audioCtx.currentTime + idx * 0.15);
+                    gain.gain.linearRampToValueAtTime(0.12, audioCtx.currentTime + idx * 0.15 + 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + idx * 0.15 + 0.6);
+                    
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.start(audioCtx.currentTime + idx * 0.15);
+                    osc.stop(audioCtx.currentTime + idx * 0.15 + 0.6);
+                });
+
+                isChimePlayed = true;
+                const btn = document.getElementById('sound-welcome-btn');
+                btn.className = "bg-slate-200 text-slate-600 font-semibold text-xs px-3.5 py-2 rounded-xl transition-all cursor-not-allowed flex items-center gap-1.5";
+                btn.innerHTML = `<i class="fa-solid fa-check"></i> Chime 완료`;
+                btn.disabled = true;
+
+                pushInferenceLog("SYSTEM", "AI 안전 관제 시스템 웰컴 차임벨이 활성화되었습니다.", "normal");
+            } catch (err) {
+                console.warn("Audio Context blocked by browser permission policy: ", err);
+            }
+        }
+
+        // 사운드 시스템 ON/OFF 토글 제어기
+        function toggleAudioSystem() {
+            isSoundEnabled = !isSoundEnabled;
+            const soundIcon = document.getElementById('soundIcon');
+            const soundText = document.getElementById('soundText');
+            const soundToggleBtn = document.getElementById('soundToggleBtn');
+            const audioBadge = document.getElementById('audioWaveBadge');
+
+            if (isSoundEnabled) {
+                soundIcon.innerText = '🔊';
+                soundText.innerText = '경고음 켜짐';
+                soundToggleBtn.className = "bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 transition-all flex items-center gap-1.5 shadow-sm";
+                pushInferenceLog("SOUND_SYSTEM", "음성 방송 솔루션이 다시 활성화되었습니다.", "normal");
+            } else {
+                soundIcon.innerText = '🔇';
+                soundText.innerText = '경고음 꺼짐';
+                soundToggleBtn.className = "bg-slate-100 opacity-50 text-slate-500 font-bold text-xs px-3.5 py-2 rounded-xl border border-slate-200 transition-all flex items-center gap-1.5 shadow-sm";
+                audioBadge.classList.add('hidden');
+                pushInferenceLog("SOUND_SYSTEM", "오디오 경보 시스템이 일시 차단 모드로 진입했습니다.", "warn");
+                stopSiren();
+            }
+        }
+
+        // 사각지대 고유 거리감응식 사이렌 발송 장치
+        function playBeepSound(risk) {
+            if (!isSoundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const now = audioCtx.currentTime;
+                let interval = 0.9;
+                let frequency = 520;
+
+                if (risk > 75) {
+                    interval = 0.22; 
+                    frequency = 880;
+                } else if (risk > 35) {
+                    interval = 0.55; 
+                    frequency = 580;
+                }
+
+                if (now - lastBeepTime < interval) return;
+                lastBeepTime = now;
+
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(frequency, now);
+
+                // 위험도 비례식 물리 음량 보정 설계
+                const minVol = 0.02;
+                const maxVol = 0.22;
+                const dynamicVol = minVol + ((risk - 35) / 65) * (maxVol - minVol);
+                const finalVolume = Math.min(maxVol, Math.max(minVol, dynamicVol));
+
+                gainNode.gain.setValueAtTime(finalVolume, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } catch (err) {
+                console.warn('Proximity beep output audio issue: ', err);
+            }
+        }
+
+        // 3단계 대형 안전 사고용 사이렌 합성
+        function startSiren() {
+            if (!isSoundEnabled) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if (sirenOsc) return;
+
+                sirenGain = audioCtx.createGain();
+                sirenGain.gain.setValueAtTime(0.0, audioCtx.currentTime);
+                sirenGain.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.2);
+
+                sirenOsc = audioCtx.createOscillator();
+                sirenOsc.type = 'sawtooth';
+                sirenOsc.frequency.setValueAtTime(220, audioCtx.currentTime); 
+
+                sirenOsc2 = audioCtx.createOscillator();
+                sirenOsc2.type = 'sawtooth';
+                sirenOsc2.frequency.setValueAtTime(110, audioCtx.currentTime); 
+
+                sirenModulator = audioCtx.createOscillator();
+                sirenModulator.frequency.setValueAtTime(1.5, audioCtx.currentTime); 
+
+                let modGain = audioCtx.createGain();
+                modGain.gain.setValueAtTime(80, audioCtx.currentTime); 
+
+                let modGain2 = audioCtx.createGain();
+                modGain2.gain.setValueAtTime(40, audioCtx.currentTime);
+
+                sirenModulator.connect(modGain);
+                modGain.connect(sirenOsc.frequency);
+
+                sirenModulator.connect(modGain2);
+                modGain2.connect(sirenOsc2.frequency);
+
+                sirenOsc.connect(sirenGain);
+                sirenOsc2.connect(sirenGain);
+                sirenGain.connect(audioCtx.destination);
+
+                sirenModulator.start();
+                sirenOsc.start();
+                sirenOsc2.start();
+            } catch (err) {
+                console.warn("Global siren synthesis exception: ", err);
+            }
+        }
+
+        function stopSiren() {
+            try {
+                if (sirenOsc) { sirenOsc.stop(); sirenOsc.disconnect(); sirenOsc = null; }
+                if (sirenOsc2) { sirenOsc2.stop(); sirenOsc2.disconnect(); sirenOsc2 = null; }
+                if (sirenModulator) { sirenModulator.stop(); sirenModulator.disconnect(); sirenModulator = null; }
+                if (sirenGain) { sirenGain.disconnect(); sirenGain = null; }
+            } catch (err) {
+                console.warn("Siren detachment failure: ", err);
+            }
+        }
+
+        // -------------------------------------------------------------
+        // CCTV 1~10 구역 보행자 시뮬레이션 및 데이터 구조체 핸들러
+        // -------------------------------------------------------------
+        function spawnStudent(cam, direction = null) {
+            const randId = `STD-${nextStudentNum++}`;
+            const isCorridor = cam.type === 'corridor';
+            
+            const dir = direction !== null ? direction : (Math.random() > 0.5 ? 1 : -1);
+            const speed = 0.15 + Math.random() * 0.15;
+            
+            const currentLevel = cam.dangerLevel;
+            const currentType = cam.latestIncidentType;
+            let currentSpeedMultiplier = 1.0;
+            let currentCollapsed = false;
+
+            if (currentLevel === 1) {
+                currentSpeedMultiplier = 3.0; 
+            } else if (currentLevel === 2) {
+                currentCollapsed = false; 
+                currentSpeedMultiplier = 5.0; 
+            } else if (currentLevel === 3) {
+                currentSpeedMultiplier = 7.0; 
+            }
+
+            const student = {
+                id: randId,
+                camId: cam.id,
+                type: cam.type,
+                x: 0,
+                y: 0,
+                vx: isCorridor ? dir * speed : 0,
+                vy: 0,
+                progress: isCorridor ? 0 : (0.15 + Math.random() * 0.7), 
+                stepSpeed: dir * (0.0008 + Math.random() * 0.0005), 
+                stairSideSpread: (Math.random() - 0.5) * 8, 
+                direction: dir,
+                opacity: 0.0, 
+                isExiting: false,
+                dangerLevel: currentLevel,
+                dangerType: currentType,
+                speedMultiplier: currentSpeedMultiplier,
+                isCollapsed: currentCollapsed,
+                fallTimer: 0,
+                
+                syncStairCoordinates: function(w, h) {
+                    const marginX = w * 0.15;
+                    const marginY = h * 0.2;
+                    const stairW = w * 0.7;
+                    const stairH = h * 0.6;
+                    
+                    this.x = marginX + this.progress * stairW + this.stairSideSpread;
+                    this.y = marginY + (1 - this.progress) * stairH;
+                }
+            };
+
+            const W = 240;
+            const H = 135;
+
+            if (isCorridor) {
+                const walkableMinY = H * 0.45;
+                const walkableMaxY = H * 0.75;
+                student.y = walkableMinY + Math.random() * (walkableMaxY - walkableMinY);
+                
+                if (dir === 1) {
+                    student.x = 20; 
+                } else {
+                    student.x = W - 20; 
+                }
+            } else {
+                student.syncStairCoordinates(W, H);
+            }
+
+            cam.students.push(student);
+        }
+
+        function buildCameraGrid() {
+            const grid = document.getElementById('cctv-grid');
+            grid.innerHTML = '';
+
+            // CAM-01 ~ CAM-10 생성
+            CAMERAS.forEach((cam) => {
+                if (cam.id === 'CAM-11') return; // 사각지대는 별도의 정밀 탭 레이아웃에서 큼직하게 렌더링되므로 제외
+                
+                const card = document.createElement('div');
+                card.id = `card-${cam.id}`;
+                card.className = "bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition-all duration-300 relative flex flex-col gap-2";
+                
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-video text-slate-400 text-xs"></i>
+                            <span class="text-xs font-bold text-slate-900">${cam.id} | ${cam.name}</span>
+                        </div>
+                        <span id="badge-${cam.id}" class="text-[10px] bg-slate-100 text-slate-600 font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> CLEAR
+                        </span>
+                    </div>
+
+                    <div class="canvas-container bg-slate-100 rounded-xl overflow-hidden aspect-video border border-slate-200 cursor-pointer" onclick="handleCanvasClick('${cam.id}')">
+                        <canvas id="canvas-${cam.id}" class="w-full h-full block" width="240" height="135"></canvas>
+                        <div class="absolute bottom-2 left-2 bg-slate-900/60 backdrop-blur-[2px] text-[9px] text-slate-200 px-1.5 py-0.5 rounded font-mono flex items-center gap-1">
+                            <span>REC ●</span> <span id="osd-fps-${cam.id}">60 FPS</span>
+                        </div>
+                        <div class="absolute bottom-2 right-2 bg-slate-900/60 backdrop-blur-[2px] text-[9px] text-slate-200 px-1.5 py-0.5 rounded font-mono">
+                            인원: <span id="osd-count-${cam.id}" class="font-bold text-emerald-400">0</span>명
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function initializeSimulations() {
+            CAMERAS.forEach((cam) => {
+                const count = 2 + Math.floor(Math.random() * 2); 
+                for (let i = 0; i < count; i++) {
+                    spawnStudent(cam);
+                }
+            });
+        }
+
+        // 종합 대시보드 내 네비게이션 탭 전환 기능
+        function switchTab(tab) {
+            currentTab = tab;
+            const liveView = document.getElementById('tab-live-view');
+            const cornerView = document.getElementById('tab-corner-view');
+            const mapView = document.getElementById('tab-map-view');
+            
+            const liveBtn = document.getElementById('tab-live-btn');
+            const cornerBtn = document.getElementById('tab-corner-btn');
+            const mapBtn = document.getElementById('tab-map-btn');
+
+            liveView.classList.add('hidden');
+            cornerView.classList.add('hidden');
+            mapView.classList.add('hidden');
+
+            liveBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all duration-200";
+            cornerBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all duration-200";
+            mapBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all duration-200";
+
+            if (tab === 'live') {
+                liveView.classList.remove('hidden');
+                liveBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all duration-200";
+            } else if (tab === 'corner') {
+                cornerView.classList.remove('hidden');
+                cornerBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all duration-200";
+                resizeCanvases();
+            } else {
+                mapView.classList.remove('hidden');
+                mapBtn.className = "px-3.5 py-2 text-xs font-bold rounded-lg bg-white text-slate-900 shadow-sm transition-all duration-200";
+                
+                updateCharts();
+                updateHeatmapUI();
+                if (selectedMapZoneId) {
+                    selectMapZone(selectedMapZoneId);
+                }
+            }
+        }
+
+        // 도면 존 선택 처리기
+        function selectMapZone(camId) {
+            selectedMapZoneId = camId;
+            const cam = CAMERAS.find(c => c.id === camId);
+            if (!cam) return;
+
+            CAMERAS.forEach(c => {
+                const el = document.getElementById(`heat-${c.id}`);
+                if (el) {
+                    el.classList.remove('ring-4', 'ring-indigo-500', 'ring-offset-2', 'scale-95');
+                }
+            });
+
+            const el = document.getElementById(`heat-${camId}`);
+            if (el) {
+                el.classList.add('ring-4', 'ring-indigo-500', 'ring-offset-2', 'scale-95');
+            }
+
+            renderZoneHistory(cam);
+        }
+
+        function renderZoneHistory(cam) {
+            const container = document.getElementById('zone-history-content');
+            if (!container) return;
+
+            if (!cam.incidentsList || cam.incidentsList.length === 0) {
+                container.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-slate-400 py-10">
+                        <i class="fa-solid fa-shield-halved text-3xl mb-2 text-emerald-400"></i>
+                        <p class="font-semibold text-emerald-600 text-xs">안전 구역 (사고 기록 없음)</p>
+                        <p class="text-[10px] text-slate-400 mt-1">CCTV 관제 개시 이후 감지된 위급 상황이 없습니다.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `
+                <div class="mb-3 flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span class="font-bold text-slate-800 text-xs">${cam.id} 최근 기록 (${cam.incidentsList.length}건)</span>
+                    <span class="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded font-bold">${cam.name.split(' ')[0]}</span>
+                </div>
+                <div class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+            `;
+
+            cam.incidentsList.forEach((evt) => {
+                let badgeClass = "bg-amber-50 text-amber-700 border-amber-200";
+                if (evt.level === 2) badgeClass = "bg-orange-50 text-orange-700 border-orange-200";
+                if (evt.level === 3) badgeClass = "bg-rose-50 text-rose-700 border-rose-200";
+
+                html += `
+                    <div class="p-2.5 rounded-xl border border-slate-100 bg-slate-50/50 flex flex-col gap-1 hover:bg-slate-50 transition-all">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400 font-mono font-medium">${evt.date} | ${evt.time}</span>
+                            <span class="text-[9px] border px-1.5 py-0.5 rounded-md font-bold ${badgeClass}">${evt.level}</span>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-700">${evt.desc}</p>
+                    </div>
+                `;
+            });
+
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        // -------------------------------------------------------------
+        // 차트 구성 장치
+        // -------------------------------------------------------------
+        function initCharts() {
+            const barCtx = document.getElementById('barChart').getContext('2d');
+            barChartInst = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: CAMERAS.map(c => c.id),
+                    datasets: [{
+                        label: '누적 사고 발생 건수',
+                        data: CAMERAS.map(c => c.accidentCount),
+                        backgroundColor: 'rgba(99, 102, 241, 0.7)',
+                        borderColor: 'rgb(99, 102, 241)',
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            pieChartInst = new Chart(pieCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['1단계 질주', '2단계 낙상', '3단계 비상사고'],
+                    datasets: [{
+                        data: [globalStatistics.run, globalStatistics.slip, globalStatistics.fight],
+                        backgroundColor: [
+                            'rgba(245, 158, 11, 0.7)', 
+                            'rgba(249, 115, 22, 0.7)', 
+                            'rgba(239, 68, 68, 0.7)'   
+                        ],
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            if (!barChartInst || !pieChartInst) return;
+            
+            barChartInst.data.datasets[0].data = CAMERAS.map(c => c.accidentCount);
+            barChartInst.update();
+
+            pieChartInst.data.datasets[0].data = [globalStatistics.run, globalStatistics.slip, globalStatistics.fight];
+            pieChartInst.update();
+        }
+
+        function applyHeatStyle(el, count) {
+            if (!el) return;
+            
+            el.classList.remove(
+                'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'hover:bg-emerald-100', 'border-emerald-300', 'border-emerald-200/50',
+                'bg-amber-50', 'text-amber-800', 'border-amber-200', 'hover:bg-amber-100', 'border-amber-300', 'border-amber-200/50',
+                'bg-orange-50', 'text-orange-800', 'border-orange-200', 'hover:bg-orange-100', 'border-orange-300', 'border-orange-200/50',
+                'bg-rose-50', 'text-rose-800', 'border-rose-200', 'hover:bg-rose-100', 'border-rose-300', 'border-rose-200/50', 'animate-pulse'
+            );
+            
+            let classes = [];
+            if (count === 0) {
+                classes = ['bg-emerald-50', 'text-emerald-800', 'border-emerald-200/80', 'hover:bg-emerald-100'];
+            } else if (count <= 2) {
+                classes = ['bg-amber-50', 'text-amber-800', 'border-amber-200/80', 'hover:bg-emerald-100'];
+            } else if (count <= 4) {
+                classes = ['bg-orange-50', 'text-orange-800', 'border-orange-200/80', 'hover:bg-emerald-100'];
+            } else {
+                classes = ['bg-rose-50', 'text-rose-800', 'border-rose-200/80', 'hover:bg-emerald-100', 'animate-pulse'];
+            }
+            
+            classes.forEach(c => el.classList.add(c));
+        }
+
+        function updateHeatmapUI() {
+            CAMERAS.forEach((cam) => {
+                const el = document.getElementById(`heat-${cam.id}`);
+                const countEl = document.getElementById(`heat-count-${cam.id}`);
+                if (el && countEl) {
+                    countEl.textContent = `${cam.accidentCount}건`;
+                    applyHeatStyle(el, cam.accidentCount);
+                }
+            });
+        }
+
+        // 더미 데이터 강제 주입
+        function injectDummyData() {
+            const today = new Date().toISOString().split('T')[0];
+            const sampleTimes = ['09:44:12', '11:23:09', '13:51:44', '15:10:33', '16:02:15'];
+            
+            CAMERAS.forEach(cam => {
+                const count = Math.floor(Math.random() * 2) + 1; 
+                cam.accidentCount += count;
+                cam.lastIncidentTime = Date.now();
+                
+                for (let i = 0; i < count; i++) {
+                    const sampleLevel = Math.random() > 0.6 ? 2 : 1;
+                    const sampleType = sampleLevel === 1 ? 'run' : 'slip';
+                    const sampleTime = sampleTimes[Math.floor(Date.now() / 400) % sampleTimes.length]; // current date/time backup fallback
+                    const fixedIndexTime = sampleTimes[Math.floor(Math.random() * sampleTimes.length)];
+                    
+                    cam.incidentsList.unshift({
+                        date: today,
+                        time: fixedIndexTime,
+                        level: sampleLevel,
+                        type: sampleType,
+                        desc: INCIDENTS_TEXT[sampleType]
+                    });
+
+                    globalStatistics[sampleType] += 1;
+                }
+            });
+
+            updateCharts();
+            updateHeatmapUI();
+            
+            if (selectedMapZoneId) {
+                selectMapZone(selectedMapZoneId);
+            }
+
+            pushInferenceLog("DATA_INJECTOR", "데이터베이스 일괄 무작위 백업 주입이 동기화되었습니다.", "normal");
+        }
+
+        // -------------------------------------------------------------
+        // 통합 관제 단일 통합 렌더링 루프 (두 애플리케이션 프레임워크 병합)
+        // -------------------------------------------------------------
+        function renderLoop() {
+            // A. CCTV 1~10번 물리엔진 연동
+            let topZone = null;
+            let maxVal = 0;
+            const now = Date.now();
+
+            CAMERAS.forEach(c => {
+                const isWithinOneMinute = (now - (c.lastIncidentTime || 0)) < 60000;
+                if (c.accidentCount > maxVal && isWithinOneMinute) {
+                    maxVal = c.accidentCount;
+                    topZone = c;
+                }
+            });
+            
+            if (topZone && topZone.id !== currentTopZoneId) {
+                currentTopZoneId = topZone.id;
+                pushInferenceLog("AI_ANALYSIS", `누적 엣지 감지: [${topZone.id}] 가 안전 예의주시 구역으로 집중 관리 설정되었습니다.`, "critical");
+            } 
+            else if (!topZone && currentTopZoneId !== null) {
+                pushInferenceLog("AI_ANALYSIS", `상황 해제: [${currentTopZoneId}] 구역의 사고 징후가 소멸되어 집중관제가 종료되었습니다.`, "normal");
+                currentTopZoneId = null;
+            }
+
+            // CCTV 1~10 캔버스 드로잉 루프
+            CAMERAS.forEach((cam) => {
+                if (cam.id === 'CAM-11') return; // 모퉁이 전용 렌더링 루프는 별도 실행
+                const canvas = document.getElementById(`canvas-${cam.id}`);
+                if (!canvas) return;
+                
+                const ctx = canvas.getContext('2d');
+                if (canvas.clientWidth === 0 || canvas.clientHeight === 0) return; 
+                
+                const osdCount = document.getElementById('osd-count-' + cam.id);
+                if (osdCount) osdCount.textContent = cam.students.length;
+                
+                renderPhysicsAndCanvas(cam, canvas, ctx);
+            });
+
+            // 상단 총 인원수 합산
+            const globalCount = CAMERAS.reduce((acc, c) => acc + c.students.length, 0);
+            const globalEl = document.getElementById('global-student-count');
+            if (globalEl) globalEl.textContent = globalCount + actors.length;
+
+            // B. 모퉁이 사각지대 (CAM-11) 전용 시뮬레이션 물리 업데이트 및 캔버스 렌더링 병합
+            updateCornerSimulation();
+            renderCornerMap();
+
+            // 퀵 프리뷰 요약 바인딩
+            const previewCountEl = document.getElementById('preview-actors-count');
+            if (previewCountEl) previewCountEl.innerText = `${actors.length}명의 보행자 감지`;
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        // CCTV 구역의 개별 물리 및 전도 연출 연산
+        function renderPhysicsAndCanvas(cam, canvas, ctx) {
+            const W = canvas.width;
+            const H = canvas.height;
+
+            const now = Date.now();
+            const maxAccidents = Math.max(...CAMERAS.map(c => c.accidentCount));
+            const isWithinOneMinute = (now - (cam.lastIncidentTime || 0)) < 60000;
+            const isMaxAccidentZone = maxAccidents > 0 && cam.accidentCount === maxAccidents && isWithinOneMinute;
+
+            ctx.fillStyle = '#f8fafc'; 
+            ctx.fillRect(0, 0, W, H);
+
+            if (cam.type === 'corridor') {
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fillRect(0, H * 0.35, W, H * 0.5);
+                
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(0, H * 0.35);
+                ctx.lineTo(W, H * 0.35);
+                ctx.moveTo(0, H * 0.85);
+                ctx.lineTo(W, H * 0.85);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 0.5;
+                for (let x = 30; x < W; x += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, H * 0.35);
+                    ctx.lineTo(x, H * 0.85);
+                    ctx.stroke();
+                }
+            } else {
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fillRect(W * 0.15, H * 0.2, W * 0.7, H * 0.6);
+
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1.5;
+                const stepsCount = 12;
+                const marginX = W * 0.15;
+                const marginY = H * 0.2;
+                const stairW = W * 0.7;
+                const stairH = H * 0.6;
+                
+                for (let i = 0; i <= stepsCount; i++) {
+                    const ratio = i / stepsCount;
+                    const sx = marginX + ratio * stairW;
+                    const sy = marginY + (1 - ratio) * stairH;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(sx - 10, sy);
+                    ctx.lineTo(sx + 10, sy);
+                    ctx.stroke();
+                }
+            }
+
+            const rxStudents = [...cam.students];
+            
+            rxStudents.forEach((student, idx) => {
+                if (student.isExiting) {
+                    student.opacity -= 0.05;
+                    if (student.opacity <= 0) {
+                        student.opacity = 0;
+                        handleCameraHandover(cam.id, student);
+                        return;
+                    }
+                } else if (student.opacity < 1.0) {
+                    student.opacity += 0.05;
+                    if (student.opacity > 1.0) student.opacity = 1.0;
+                }
+
+                let currentSpeedMultiplier = student.speedMultiplier;
+                
+                if (student.dangerLevel === 1) {
+                    currentSpeedMultiplier = 3.0; 
+                } else if (student.dangerLevel === 2) {
+                    let stumbleWave = Math.sin(Date.now() * 0.015 + idx);
+                    currentSpeedMultiplier = 3.5 * (1.0 + stumbleWave * 0.6); 
+                    student.isCollapsed = false; 
+                } else if (student.dangerLevel === 3) {
+                    currentSpeedMultiplier = 7.0; 
+                }
+
+                // 3단계 비상 모듈 묘사
+                if (student.dangerLevel === 3) {
+                    const otherStudents = cam.students.filter(s => s.id !== student.id && !s.isExiting);
+                    
+                    if (cam.activeScenario === 'collision') {
+                        let collided = false;
+                        if (otherStudents.length > 0) {
+                            otherStudents.forEach(os => {
+                                let dist = Math.hypot(os.x - student.x, os.y - student.y);
+                                if (dist < 14 && !student.isExiting && !os.isExiting) {
+                                    collided = true;
+                                    const dx = student.x - os.x;
+                                    const dy = student.y - os.y;
+                                    const angle = Math.atan2(dy, dx) || 0;
+                                    
+                                    if (cam.type === 'corridor') {
+                                        student.x += Math.cos(angle) * 18;
+                                        student.y += Math.sin(angle) * 6;
+                                        student.vx = -student.vx; 
+                                    } else {
+                                        student.stairSideSpread += Math.cos(angle) * 15;
+                                        student.progress += Math.sin(angle) * 0.12;
+                                        student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                        student.syncStairCoordinates(W, H);
+                                        student.stepSpeed = -student.stepSpeed;
+                                    }
+                                    
+                                    if (Math.random() > 0.45 && !student.isCollapsed) {
+                                        student.isCollapsed = true;
+                                        student.fallTimer = 180; 
+                                    }
+                                }
+                            });
+                        }
+
+                        if (student.isCollapsed) {
+                            if (student.fallTimer === undefined || isNaN(student.fallTimer) || student.fallTimer <= 0) {
+                                student.fallTimer = 180;
+                            }
+                            student.fallTimer--;
+                            if (student.fallTimer <= 0) {
+                                student.isCollapsed = false;
+                                student.fallTimer = 0;
+                            }
+                        } else if (!student.isExiting) {
+                            if (cam.type === 'corridor') {
+                                student.x += student.vx * currentSpeedMultiplier;
+                            } else {
+                                student.progress += student.stepSpeed * currentSpeedMultiplier;
+                                student.progress = Math.max(0, Math.min(1, student.progress));
+                                student.syncStairCoordinates(W, H);
+                            }
+                        }
+                    } 
+                    else if (cam.activeScenario === 'fall') {
+                        if (student.isCollapsed) {
+                            if (student.fallTimer === undefined || isNaN(student.fallTimer) || student.fallTimer <= 0) {
+                                student.fallTimer = 240;
+                            }
+                            student.fallTimer--;
+                            if (student.fallTimer <= 0) {
+                                student.isCollapsed = false;
+                                student.fallTimer = 0;
+                            }
+                        } else {
+                            let fallen = otherStudents.find(os => os.isCollapsed);
+                            if (fallen) {
+                                const dx = fallen.x - student.x;
+                                const dy = fallen.y - student.y;
+                                const dist = Math.hypot(dx, dy) || 1;
+                                
+                                if (dist > 25) {
+                                    if (cam.type === 'corridor') {
+                                        student.x += (dx / dist) * 1.5;
+                                        student.y += (dy / dist) * 0.8;
+                                    } else {
+                                        student.stairSideSpread += (dx / dist) * 1.2;
+                                        student.progress += (dy / dist) * 0.012;
+                                        student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                        student.syncStairCoordinates(W, H);
+                                    }
+                                } else {
+                                    if (cam.type === 'corridor') {
+                                        student.x += (Math.random() - 0.5) * 0.5;
+                                        student.y += (Math.random() - 0.5) * 0.2;
+                                    } else {
+                                        student.stairSideSpread += (Math.random() - 0.5) * 0.4;
+                                        student.progress += (Math.random() - 0.5) * 0.003;
+                                        student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                        student.syncStairCoordinates(W, H);
+                                    }
+                                }
+                            } else if (!student.isExiting) {
+                                if (cam.type === 'corridor') {
+                                    student.x += student.vx * currentSpeedMultiplier;
+                                } else {
+                                    student.progress += student.stepSpeed * currentSpeedMultiplier;
+                                    student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                    student.syncStairCoordinates(W, H);
+                                }
+                            }
+                        }
+                    } 
+                    else {
+                        if (otherStudents.length > 0) {
+                            let nearest = otherStudents[0];
+                            let minDist = Infinity;
+                            otherStudents.forEach(os => {
+                                let d = Math.hypot(os.x - student.x, os.y - student.y);
+                                if (d < minDist) { minDist = d; nearest = os; }
+                            });
+
+                            const dx = nearest.x - student.x;
+                            const dy = nearest.y - student.y;
+                            const dist = Math.hypot(dx, dy) || 1;
+
+                            let wrestleCycle = Math.sin(Date.now() * 0.004); 
+                            
+                            if (dist > 16) {
+                                if (wrestleCycle > 0) {
+                                    if (cam.type === 'corridor') {
+                                        student.x += (dx / dist) * 1.8;
+                                        student.y += (dy / dist) * 0.8;
+                                    } else {
+                                        student.stairSideSpread += (dx / dist) * 1.5;
+                                        student.progress += (dy / dist) * 0.015;
+                                        student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                        student.syncStairCoordinates(W, H);
+                                    }
+                                } else {
+                                    if (cam.type === 'corridor') {
+                                        student.x -= (dx / dist) * 1.0;
+                                        student.y -= (dy / dist) * 0.5;
+                                    } else {
+                                        student.stairSideSpread -= (dx / dist) * 1.0;
+                                        student.progress -= (dy / dist) * 0.01;
+                                        student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                        student.syncStairCoordinates(W, H);
+                                    }
+                                }
+                            } else {
+                                if (cam.type === 'corridor') {
+                                    student.x -= (dx / dist) * 6.0;
+                                    student.y -= (dy / dist) * 3.0;
+                                } else {
+                                    student.stairSideSpread -= (dx / dist) * 5.0;
+                                    student.progress -= (dy / dist) * 0.05;
+                                    student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                    student.syncStairCoordinates(W, H);
+                                }
+                            }
+                        } else if (!student.isExiting) {
+                            if (cam.type === 'corridor') {
+                                student.x += student.vx * currentSpeedMultiplier;
+                            } else {
+                                student.progress += student.stepSpeed * currentSpeedMultiplier;
+                                student.progress = Math.max(0.06, Math.min(0.94, student.progress));
+                                student.syncStairCoordinates(W, H);
+                            }
+                        }
+                    }
+
+                    if (!student.isExiting) {
+                        if (cam.type === 'corridor') {
+                            if (student.x < 10) { student.x = 10; student.isExiting = true; } 
+                            else if (student.x > W - 10) { student.x = W - 10; student.isExiting = true; }
+                            student.y = Math.max(H * 0.42, Math.min(H * 0.78, student.y));
+                        } else {
+                            if (student.progress <= 0.05) { student.progress = 0.05; student.isExiting = true; } 
+                            else if (student.progress >= 0.95) { student.progress = 0.95; student.isExiting = true; }
+                            student.stairSideSpread = Math.max(-24, Math.min(24, student.stairSideSpread));
+                            student.syncStairCoordinates(W, H);
+                        }
+                    }
+                } 
+                else {
+                    if (!student.isExiting) {
+                        if (cam.type === 'corridor') {
+                            if (student.dangerLevel === 2) {
+                                let wobbleSway = Math.sin(Date.now() * 0.02 + idx) * 4;
+                                student.x += student.vx * currentSpeedMultiplier;
+                                student.y = (H * 0.6) + wobbleSway; 
+                            } else {
+                                student.x += student.vx * currentSpeedMultiplier;
+                            }
+                            if (student.x < 10 || student.x > W - 10) {
+                                student.isExiting = true;
+                            }
+                        } else {
+                            if (student.dangerLevel === 2) {
+                                let staggerStair = Math.sin(Date.now() * 0.02 + idx) * 3;
+                                student.stairSideSpread = staggerStair;
+                            }
+                            student.progress += student.stepSpeed * currentSpeedMultiplier;
+                            student.progress = Math.max(0, Math.min(1, student.progress));
+                            student.syncStairCoordinates(W, H);
+                            if (student.progress <= 0.05 || student.progress >= 0.95) {
+                                student.isExiting = true;
+                            }
+                        }
+                    } else {
+                        if (cam.type === 'corridor') {
+                            student.x += student.vx * currentSpeedMultiplier * 0.4;
+                        } else {
+                            student.progress += student.stepSpeed * currentSpeedMultiplier * 0.4;
+                            student.progress = Math.max(0, Math.min(1, student.progress));
+                            student.syncStairCoordinates(W, H);
+                        }
+                    }
+                }
+
+                // 드로잉 연출
+                ctx.save();
+                ctx.globalAlpha = student.opacity;
+
+                let bodyColor = '#4f46e5'; 
+                if (student.dangerLevel === 1) bodyColor = '#d97706'; 
+                else if (student.dangerLevel === 2) bodyColor = '#ea580c'; 
+                else if (student.dangerLevel === 3) bodyColor = '#dc2626'; 
+
+                ctx.fillStyle = bodyColor;
+                ctx.beginPath();
+                if (student.isCollapsed) {
+                    ctx.ellipse(student.x, student.y + 2, 9, 3, 0, 0, Math.PI * 2);
+                } else {
+                    ctx.arc(student.x, student.y, 6, 0, Math.PI * 2);
+                }
+                ctx.fill();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                let speedText = '1.5 m/s';
+                if (student.dangerLevel === 1) {
+                    speedText = '4.5 m/s';
+                } else if (student.dangerLevel === 2) {
+                    speedText = '7.5 m/s';
+                } else if (student.dangerLevel === 3) {
+                    speedText = student.isCollapsed ? '0.0 m/s' : '10.5 m/s';
+                }
+
+                ctx.fillStyle = '#475569'; 
+                ctx.font = 'bold 7.5px monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(speedText, student.x, student.y - 9);
+
+                ctx.restore();
+            });
+
+            if (cam.students.length < 2) {
+                spawnStudent(cam);
+            }
+
+            // OSD OOT 및 보더 경고등 렌더링
+            const card = document.getElementById(`card-${cam.id}`);
+            const badge = document.getElementById(`badge-${cam.id}`);
+            
+            if (card && badge) {
+                if (cam.dangerLevel === 0) {
+                    if (isMaxAccidentZone) {
+                        card.className = "bg-white rounded-2xl border-2 border-rose-400 p-4 shadow-md shadow-rose-50/50 relative flex flex-col gap-2 ring-1 ring-rose-200 animate-pulse";
+                        badge.className = "text-[10px] bg-rose-50 text-rose-700 border border-rose-200/50 font-bold px-2 py-0.5 rounded-md flex items-center gap-1";
+                        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> AI 예의주시 (사고다발)`;
+                    } else {
+                        card.className = "bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition-all duration-300 relative flex flex-col gap-2";
+                        badge.className = "text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200/50 font-bold px-2 py-0.5 rounded-md flex items-center gap-1";
+                        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> CLEAR`;
+                    }
+                } else if (cam.dangerLevel === 1) {
+                    card.className = "bg-white rounded-2xl border-2 border-amber-400 p-4 shadow-md shadow-amber-50/50 relative flex flex-col gap-2";
+                    badge.className = "text-[10px] bg-amber-50 text-amber-700 border border-amber-200/50 font-bold px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 주시 (1단계)`;
+                } else if (cam.dangerLevel === 2) {
+                    card.className = "bg-white rounded-2xl border-2 border-orange-500 p-4 shadow-md shadow-orange-50/50 relative flex flex-col gap-2";
+                    badge.className = "text-[10px] bg-orange-50 text-orange-700 border border-orange-200/50 font-bold px-2 py-0.5 rounded-md flex items-center gap-1 animate-pulse";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span> 의심 (2단계)`;
+                } else if (cam.dangerLevel === 3) {
+                    card.className = "bg-white rounded-2xl border-2 border-rose-600 p-4 shadow-lg relative flex flex-col gap-2 ring-2 ring-rose-200/40";
+                    badge.className = "text-[10px] bg-rose-50 text-rose-700 border border-rose-200/50 font-bold px-2 py-0.5 rounded-md flex items-center gap-1 animate-bounce";
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span> 비상 (3단계)`;
+                }
+            }
+
+            if (isMaxAccidentZone) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)'; 
+                ctx.lineWidth = 1.5;
+                const pad = 8; const len = 12;
+                
+                ctx.beginPath(); ctx.moveTo(pad, pad + len); ctx.lineTo(pad, pad); ctx.lineTo(pad + len, pad); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(W - pad, pad + len); ctx.lineTo(W - pad, pad); ctx.lineTo(W - pad - len, pad); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(pad, H - pad - len); ctx.lineTo(pad, H - pad); ctx.lineTo(pad + len, H - pad); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(W - pad, H - pad - len); ctx.lineTo(W - pad, H - pad); ctx.lineTo(W - pad - len, H - pad); ctx.stroke();
+                
+                if (Math.floor(Date.now() / 400) % 2 === 0) {
+                    ctx.fillStyle = 'rgba(239, 68, 68, 0.9)'; ctx.beginPath(); ctx.arc(16, 18, 3, 0, Math.PI * 2); ctx.fill();
+                }
+                ctx.fillStyle = '#dc2626'; ctx.font = 'bold 8px "Inter", sans-serif'; ctx.textAlign = 'left';
+                ctx.fillText('AI FOCUS: 사고 다발 구역', 25, 21);
+                ctx.restore();
+            }
+        }
+
+        // 보행자 카메라 이동 핸도오버
+        function handleCameraHandover(fromCamId, student) {
+            const fromCam = CAMERAS.find(c => c.id === fromCamId);
+            if (fromCam) {
+                fromCam.students = fromCam.students.filter(s => s.id !== student.id);
+            }
+
+            let targetCamId = 'CAM-02';
+            if (fromCamId === 'CAM-01') targetCamId = 'CAM-02';
+            else if (fromCamId === 'CAM-02') targetCamId = Math.random() > 0.5 ? 'CAM-03' : 'CAM-06';
+            else if (fromCamId === 'CAM-03') targetCamId = 'CAM-04';
+            else if (fromCamId === 'CAM-04') targetCamId = 'CAM-05';
+            else if (fromCamId === 'CAM-05') targetCamId = 'CAM-07';
+            else if (fromCamId === 'CAM-06') targetCamId = 'CAM-08';
+            else if (fromCamId === 'CAM-07') targetCamId = 'CAM-09';
+            else if (fromCamId === 'CAM-08') targetCamId = 'CAM-10';
+            else if (fromCamId === 'CAM-09') targetCamId = 'CAM-01';
+            else if (fromCamId === 'CAM-10') targetCamId = 'CAM-02';
+
+            const targetCam = CAMERAS.find(c => c.id === targetCamId);
+            if (!targetCam) return;
+            if (targetCam.students.length >= 4) return;
+
+            student.camId = targetCamId;
+            student.type = targetCam.type;
+            student.opacity = 0.0; 
+            student.isExiting = false;
+            
+            student.dangerLevel = targetCam.dangerLevel;
+            student.dangerType = targetCam.latestIncidentType;
+            if (targetCam.dangerLevel === 0) {
+                student.isCollapsed = false;
+                student.speedMultiplier = 1.0;
+            } else if (targetCam.dangerLevel === 1) {
+                student.isCollapsed = false;
+                student.speedMultiplier = 3.0; 
+            } else if (targetCam.dangerLevel === 2) {
+                student.isCollapsed = false; 
+                student.speedMultiplier = 5.0; 
+            } else if (targetCam.dangerLevel === 3) {
+                student.isCollapsed = false;
+                student.speedMultiplier = 7.0; 
+            }
+
+            const W = 240;
+            const H = 135;
+
+            if (targetCam.type === 'corridor') {
+                const walkableMinY = H * 0.45;
+                const walkableMaxY = H * 0.75;
+                student.y = walkableMinY + Math.random() * (walkableMaxY - walkableMinY);
+                student.vx = student.direction * (0.15 + Math.random() * 0.15);
+                
+                if (student.direction === 1) { student.x = 20; } 
+                else { student.x = W - 20; }
+            } else {
+                student.progress = student.direction === 1 ? 0.12 : 0.88; 
+                student.stairSideSpread = (Math.random() - 0.5) * 8;
+                student.syncStairCoordinates(W, H);
+            }
+
+            targetCam.students.push(student);
+        }
+
+        function handleCanvasClick(camId) {
+            const selectEl = document.getElementById('injector-cam-select');
+            if (selectEl) {
+                selectEl.value = camId;
+                pushInferenceLog("SELECT", `CCTV [${camId}] 구역 원격 조작 대상으로 동적 동기화 지정되었습니다.`, "normal");
+            }
+        }
+
+        // -------------------------------------------------------------
+        // 통합 사건 상황 수동 주입 기능
+        // -------------------------------------------------------------
+        function injectSpecificIncident(level, type) {
+            const camId = document.getElementById('injector-cam-select').value;
+            
+            // 모퉁이 사각지대 CAM-11 전용 주입 시나리오 처리
+            if (camId === 'CAM-11') {
+                pushInferenceLog("CAM-11_INJECT", `모퉁이 사각지대 [CAM-11] 구역에 임의의 고속 타겟들을 강제 생성합니다.`, "warn");
+                triggerSpawn('student', 1);
+                triggerSpawn('student', 2);
+                actors[actors.length - 1].baseSpeed = 2.78; // 10km/h 고속 부여
+                actors[actors.length - 1].icon = '🏃';
+                if (actors.length > 1) {
+                    actors[actors.length - 2].baseSpeed = 2.50;
+                    actors[actors.length - 2].icon = '🏃';
+                }
+                return;
+            }
+
+            const cam = CAMERAS.find(c => c.id === camId);
+            if (!cam) return;
+
+            cam.dangerLevel = level;
+            cam.lastIncidentTime = Date.now();
+
+            if (level === 1) {
+                cam.latestIncidentType = 'run';
+                cam.activeScenario = 'run';
+            } else if (level === 2) {
+                cam.latestIncidentType = 'slip';
+                cam.activeScenario = 'slip';
+            } else if (level === 3) {
+                cam.latestIncidentType = 'fight';
+                cam.activeScenario = type; 
+            }
+
+            cam.students.forEach((student, idx) => {
+                student.dangerLevel = level;
+                student.dangerType = cam.latestIncidentType;
+                if (level === 1) {
+                    student.isCollapsed = false;
+                    student.speedMultiplier = 3.0; 
+                    student.fallTimer = 0;
+                } else if (level === 2) {
+                    student.isCollapsed = false; 
+                    student.speedMultiplier = 5.0; 
+                    student.fallTimer = 0;
+                } else if (level === 3) {
+                    if (cam.activeScenario === 'fall' && idx === 0) {
+                        student.isCollapsed = true;
+                        student.fallTimer = 240; 
+                    } else {
+                        student.isCollapsed = false;
+                        student.fallTimer = 0;
+                    }
+                    student.speedMultiplier = 7.0; 
+                }
+            });
+
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+            const dateStr = now.toISOString().split('T')[0];
+
+            let incidentDesc = INCIDENTS_TEXT[cam.latestIncidentType];
+            if (level === 3) {
+                if (cam.activeScenario === 'collision') incidentDesc = '3단계 (강한 충돌 사고 감지)';
+                else if (cam.activeScenario === 'fall') incidentDesc = '3단계 (전도 및 고위험 낙상 사고)';
+                else incidentDesc = '3단계 (난투 및 대치 거동 감지)';
+            }
+
+            cam.incidentsList.unshift({
+                date: dateStr,
+                time: timeStr,
+                level: level,
+                type: cam.latestIncidentType,
+                desc: incidentDesc
+            });
+
+            cam.accidentCount += 1;
+            globalStatistics[cam.latestIncidentType] += 1;
+
+            triggerIncidentProtocol(cam.id, level, cam.latestIncidentType, cam.activeScenario);
+            updateCharts();
+            updateHeatmapUI();
+
+            if (selectedMapZoneId === cam.id) {
+                renderZoneHistory(cam);
+            }
+        }
+
+        function resetZoneIncident() {
+            const camId = document.getElementById('injector-cam-select').value;
+            
+            if (camId === 'CAM-11') {
+                actors = [];
+                pushInferenceLog("SYSTEM", `모퉁이 사각지대 관제 공간이 강제 정화 클리어되었습니다.`, "normal");
+                return;
+            }
+
+            const cam = CAMERAS.find(c => c.id === camId);
+            if (!cam) return;
+
+            cam.dangerLevel = 0;
+            cam.latestIncidentType = null;
+            cam.students.forEach((student) => {
+                student.dangerLevel = 0;
+                student.dangerType = null;
+                student.isCollapsed = false;
+                student.speedMultiplier = 1.0;
+            });
+
+            pushInferenceLog("SYSTEM", `CCTV [${camId}] 구역 관제 인자가 완벽히 정상화되었습니다.`, "normal");
+        }
+
+        // 3단계 비상사태 사이렌 및 핫라인 발송
+        function triggerIncidentProtocol(camId, level, type, scenario = '') {
+            let text = INCIDENTS_TEXT[type];
+            if (level === 3) {
+                if (scenario === 'collision') text = '3단계 (대인 충돌 및 전속력 부딪힘 사고)';
+                else if (scenario === 'fall') text = '3단계 (계단/복도 미끄러짐 낙상 전도 사고)';
+                else text = '3단계 (신체 접촉 난투 및 몸싸움 감지)';
+            }
+            
+            if (level === 1) {
+                pushInferenceLog("WARN_LV1", `[${camId}] 이상질주 거동 의심 주시 구역 설정`, "warn");
+            }
+            else if (level === 2) {
+                pushInferenceLog("ALERT_LV2", `[${camId}] 미끄러짐 및 낙상 조짐 감지 (의심 경보)`, "alert");
+            }
+            else if (level === 3) {
+                pushInferenceLog("CRITICAL_LV3", `[${camId}] 긴급 비상사태 감지 - 출동 신호 즉시 전송`, "critical");
+                
+                startSiren();
+
+                const hlMain = document.getElementById('hotline-main');
+                const hlMainSub = document.getElementById('hotline-main-sub');
+                const hlMainStatus = document.getElementById('hotline-main-status');
+
+                hlMain.className = "flex items-center justify-between p-3 rounded-xl bg-rose-50 border border-rose-300 animate-pulse";
+                hlMainSub.textContent = "비상 지원 요청 신속 이동 중!";
+                hlMainSub.className = "text-[10px] text-rose-600 font-bold";
+                hlMainStatus.className = "w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow-sm";
+
+                const hlYear = document.getElementById('hotline-year');
+                const hlYearSub = document.getElementById('hotline-year-sub');
+                const hlYearStatus = document.getElementById('hotline-year-status');
+
+                hlYear.className = "flex items-center justify-between p-3 rounded-xl bg-rose-50 border border-rose-300 animate-pulse";
+                hlYearSub.textContent = "현장 수급 및 학년 주임 통보 완료";
+                hlYearSub.className = "text-[10px] text-rose-600 font-bold";
+                hlYearStatus.className = "w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow-sm";
+
+                document.getElementById('modal-time').textContent = new Date().toLocaleString();
+                document.getElementById('modal-loc').textContent = `${camId} 구역 관제 영역`;
+                document.getElementById('modal-type').textContent = text;
+                document.getElementById('emergency-modal').classList.remove('hidden');
+            }
+        }
+
+        function dismissEmergency() {
+            document.getElementById('emergency-modal').classList.add('hidden');
+            resetHotlines();
+            stopSiren();
+            
+            CAMERAS.forEach((cam) => {
+                cam.dangerLevel = 0;
+                cam.latestIncidentType = null;
+                cam.students.forEach(s => {
+                    s.dangerLevel = 0;
+                    s.dangerType = null;
+                    s.isCollapsed = false;
+                    s.speedMultiplier = 1.0;
+                });
+            });
+            pushInferenceLog("SYSTEM", "교무처 현장 지원 통제 완료에 따른 전체 구역 관제 정상화 완료", "normal");
+        }
+
+        function dismissEmergencySilent() {
+            document.getElementById('emergency-modal').classList.add('hidden');
+            stopSiren();
+        }
+
+        function resetHotlines() {
+            const hlMain = document.getElementById('hotline-main');
+            const hlMainSub = document.getElementById('hotline-main-sub');
+            const hlMainStatus = document.getElementById('hotline-main-status');
+
+            hlMain.className = "flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/60 transition-all";
+            hlMainSub.textContent = "대기 중 (정상 상태)";
+            hlMainSub.className = "text-[10px] text-slate-500";
+            hlMainStatus.className = "w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white shadow-sm";
+
+            const hlYear = document.getElementById('hotline-year');
+            const hlYearSub = document.getElementById('hotline-year-sub');
+            const hlYearStatus = document.getElementById('hotline-year-status');
+
+            hlYear.className = "flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/60 transition-all";
+            hlYearSub.textContent = "대기 중 (정상 상태)";
+            hlYearSub.className = "text-[10px] text-slate-500";
+            hlYearStatus.className = "w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white shadow-sm";
+        }
+
+        // 인퍼런스 로그 출력 장치
+        function pushInferenceLog(header, body, styleClass) {
+            const logBox = document.getElementById('inference-log-box');
+            if (!logBox) return;
+
+            const timeStr = new Date().toLocaleTimeString();
+            const logItem = document.createElement('div');
+            
+            let bgClass = "bg-slate-50 border-slate-100 text-slate-600";
+            let tagColor = "text-indigo-600";
+            
+            if (styleClass === 'warn') {
+                bgClass = "bg-amber-50 border-amber-200/50 text-amber-900";
+                tagColor = "text-amber-700 font-bold";
+            } else if (styleClass === 'alert') {
+                bgClass = "bg-orange-50 border-orange-200/50 text-orange-900";
+                tagColor = "text-orange-700 font-bold";
+            } else if (styleClass === 'critical') {
+                bgClass = "bg-rose-50 border-rose-200/50 text-rose-900 animate-pulse";
+                tagColor = "text-rose-700 font-bold";
+            }
+
+            logItem.className = `border rounded-xl p-2.5 transition-all text-[11px] ${bgClass}`;
+            logItem.innerHTML = `
+                <div class="flex justify-between items-center mb-1">
+                    <span class="text-[10px] uppercase font-bold tracking-wider ${tagColor}">${header}</span>
+                    <span class="text-[9px] text-slate-400 font-mono">${timeStr}</span>
+                </div>
+                <div class="mt-1">${body}</div>
+            `;
+
+            logBox.insertBefore(logItem, logBox.firstChild);
+            
+            while (logBox.children.length > 30) {
+                logBox.removeChild(logBox.lastChild);
+            }
+        }
+
+        function clearInferenceLogs() {
+            document.getElementById('inference-log-box').innerHTML = `
+                <div class="bg-slate-50 border border-slate-100 rounded-lg p-2.5">
+                    <span class="text-[10px] font-semibold text-indigo-600 block">로그 비워짐</span>
+                    관제실 정밀 모니터링 로그 기록 데이터가 청소되었습니다.
+                </div>
+            `;
+        }
+
+        // -------------------------------------------------------------
+        // 모퉁이 사각지대 (CAM-11) 전 전력 알고리즘 & 연산 엔진 모듈
+        // -------------------------------------------------------------
+        const autoRunBtn = document.getElementById('autoRunBtn');
+        autoRunBtn.addEventListener('click', () => {
+            autoRun = !autoRun;
+            if (autoRun) {
+                autoRunBtn.innerText = '자동 생성 ON';
+                autoRunBtn.className = "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-xs font-bold transition";
+            } else {
+                autoRunBtn.innerText = '자동 생성 OFF';
+                autoRunBtn.className = "bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 px-3 py-1.5 rounded-lg text-xs font-bold transition";
+            }
+        });
+
+        document.getElementById('simClearBtn').addEventListener('click', () => {
+            actors = [];
+        });
+
+        // 3D 드래그 바인딩 좌표 연동
+        let draggedActor = null;
+
+        function handleDown(e) {
+            if (currentTab !== 'corner') return;
+            const coords = getMouseCoords(e, cameraCanvas);
+            let closestDist = 60; 
+            let target = null;
+
+            actors.forEach(a => {
+                const pos = getActorXY(a);
+                const dist = Math.hypot(pos.x - coords.x, pos.y - coords.y);
+                if (dist < closestDist) {
+                    closestDist = dist;
+                    target = a;
+                }
+            });
+            
+            if (target) {
+                draggedActor = target;
+                target.isDragging = true;
+                target.behaviorState = 'normal'; 
+                if (e.cancelable) e.preventDefault();
+            }
+        }
+
+        function handleMove(e) {
+            if (!draggedActor || currentTab !== 'corner') return;
+            const coords = getMouseCoords(e, cameraCanvas);
+            draggedActor.progress = projectToPerspectiveSegment(coords.x, coords.y, draggedActor);
+            if (e.cancelable) e.preventDefault();
+        }
+
+        function handleUp() {
+            if (draggedActor) {
+                draggedActor.isDragging = false;
+                draggedActor = null;
+            }
+        }
+
+        function triggerSpawn(type, optionalRoad = null) {
+            const p = SPEED_PROFILES.student;
+            const road = optionalRoad || (Math.random() > 0.5 ? 1 : 2);
+            const baseSpeed = p.min + Math.random() * (p.max - p.min);
+            const dynamicIcon = baseSpeed > 1.80 ? '🏃' : '🚶';
+
+            const studentColors = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444'];
+            const randomColor = studentColors[Math.floor(Math.random() * studentColors.length)];
+
+            actors.push({
+                id: ++actorIdCounter,
+                type: 'student',
+                title: '학생',
+                icon: dynamicIcon,
+                road: road, 
+                color: randomColor,
+                progress: 0.0, 
+                baseSpeed: baseSpeed,
+                currentSpeed: baseSpeed,
+                legPhase: 0,
+                isDragging: false,
+                distanceToCorner: 999,
+                timeToArrival: 999,
+                laneOffset: (Math.random() - 0.5) * 70,
+                behaviorState: 'normal',
+                alertBubble: '',
+                bubbleTimer: 0,
+                skeletonOffsets: Array.from({ length: 8 }, () => ({
+                    dx: (Math.random() - 0.5) * 16,
+                    dy: -10 - Math.random() * 45
+                }))
+            });
+        }
+
+        const spawnBtn = document.getElementById('spawnBtn');
+        spawnBtn.addEventListener('click', () => triggerSpawn('student'));
+
+        function setActorBubble(actor, text, duration = 120) {
+            actor.alertBubble = text;
+            actor.bubbleTimer = duration;
+        }
+
+        function getActorXY(a) {
+            const pLine = a.road === 1 ? PATH_LEFT : PATH_RIGHT;
+            let basePos = { x: 0, y: 0 };
+            
+            if (a.progress <= 0.75) {
+                const t = a.progress / 0.75;
+                basePos.x = pLine.start.x + (pLine.mid.x - pLine.start.x) * t;
+                basePos.y = pLine.start.y + (pLine.mid.y - pLine.start.y) * t;
+            } else {
+                const t = (a.progress - 0.75) / 0.25;
+                basePos.x = pLine.mid.x + (pLine.end.x - pLine.mid.x) * t;
+                basePos.y = pLine.mid.y + (pLine.end.y - pLine.mid.y) * t;
+            }
+
+            const depthFactor = 0.4 + a.progress * 0.6;
+            if (a.road === 1) {
+                return {
+                    x: basePos.x + a.laneOffset * depthFactor * 0.7,
+                    y: basePos.y - a.laneOffset * depthFactor * 0.5
+                };
+            } else {
+                return {
+                    x: basePos.x + a.laneOffset * depthFactor * 0.7,
+                    y: basePos.y + a.laneOffset * depthFactor * 0.5
+                };
+            }
+        }
+
+        function getMouseCoords(e, element) {
+            const rect = element.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: ((clientX - rect.left) / rect.width) * V_WIDTH,
+                y: ((clientY - rect.top) / rect.height) * V_HEIGHT
+            };
+        }
+
+        function projectToPerspectiveSegment(mx, my, a) {
+            const pLine = a.road === 1 ? PATH_LEFT : PATH_RIGHT;
+            const startY = pLine.start.y;
+            const endY = pLine.mid.y; 
+            let t = (my - startY) / (endY - startY);
+            return Math.max(0, Math.min(1, t)) * 0.75;
+        }
+
+        cameraCanvas.addEventListener('mousedown', handleDown);
+        cameraCanvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleUp);
+
+        cameraCanvas.addEventListener('touchstart', handleDown, { passive: false });
+        cameraCanvas.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleUp);
+
+        // 사각지대 전용 시뮬레이션 상태 갱신 함수
+        let statsCooldown = 0;
+
+        function updateCornerSimulation() {
+            if (autoRun) {
+                spawnTimer++;
+                if (spawnTimer > 150) { 
+                    if (actors.length < 4) {
+                        triggerSpawn('student');
+                    }
+                    spawnTimer = 0;
+                }
+            }
+
+            let targetA = null; 
+            let targetB = null; 
+
+            actors.forEach(a => {
+                if (a.progress <= 0.75) {
+                    a.distanceToCorner = Math.max(0, (0.75 - a.progress) * 25); 
+                    a.timeToArrival = a.currentSpeed > 0 ? (a.distanceToCorner / a.currentSpeed) : 999;
+                } else {
+                    a.distanceToCorner = 0;
+                    a.timeToArrival = 0;
+                }
+
+                if (a.progress <= 0.75) {
+                    if (a.road === 1) {
+                        if (!targetA || a.distanceToCorner < targetA.distanceToCorner) targetA = a;
+                    } else {
+                        if (!targetB || a.distanceToCorner < targetB.distanceToCorner) targetB = a;
+                    }
+                }
+            });
+
+            let warningActive = false;
+            let riskScore = 0;
+
+            if (targetA && targetB) {
+                riskScore = calculateRisk(targetA, targetB);
+
+                if (riskScore >= 70) {
+                    warningActive = true;
+                    const yieldTarget = (targetA.distanceToCorner > targetB.distanceToCorner) ? targetA : targetB;
+                    const priorityTarget = (yieldTarget === targetA) ? targetB : targetA;
+
+                    if (yieldTarget.behaviorState !== 'stopped' && !yieldTarget.isDragging) {
+                        yieldTarget.behaviorState = 'stopped';
+                        setActorBubble(yieldTarget, '위험 감지 서행 정지 🛑', 120);
+                        
+                        if (statsCooldown === 0) {
+                            totalPreventedCount++;
+                            const prevEl = document.getElementById('preventedCounter');
+                            if (prevEl) prevEl.innerText = totalPreventedCount;
+                            statsCooldown = 120;
+                            
+                            pushInferenceLog("AI_PREVENTION", "사각지대 고속 돌입 타겟 발견에 의해 음향 제동 안내를 송출하고, 돌발 충돌 사고를 성공적으로 사전 정지 제어(🚨) 처리했습니다.", "critical");
+                        }
+                    }
+
+                    if (priorityTarget.behaviorState !== 'passing' && !priorityTarget.isDragging) {
+                        priorityTarget.behaviorState = 'passing';
+                        setActorBubble(priorityTarget, '경고 인지, 서행 통과 🚶💨', 100);
+                    }
+
+                } else if (riskScore >= 35) {
+                    warningActive = true;
+                    [targetA, targetB].forEach(actor => {
+                        if (actor.behaviorState === 'normal' && !actor.isDragging) {
+                            actor.behaviorState = 'yielding';
+                            setActorBubble(actor, 'AI 경고 확인: 감속 ⚠️', 90);
+                            pushInferenceLog("AI_PREVENTION", "골목길 양방향 진입 대상 발견. 전방 수동 서행 안내 유도 중입니다.", "warn");
+                        }
+                    });
+                }
+            }
+
+            // 감지된 위협 상황 경보(warningActive)가 없거나, 한 명만 남아서 대치 상황이 자연 해제된 경우
+            // 정지(stopped) 또는 양보 감속(yielding) 중이던 모든 보행자를 교차 통과 상태(passing)로 즉각 잠금 해제하여 정상 진행시킵니다.
+            if (!warningActive) {
+                actors.forEach(actor => {
+                    if ((actor.behaviorState === 'yielding' || actor.behaviorState === 'stopped') && !actor.isDragging) {
+                        actor.behaviorState = 'passing';
+                        setActorBubble(actor, '교차 완료, 통과 ✔️', 70);
+                    }
+                });
+            }
+
+            // 개별 액터 이동 연산 (다리 흔들림 위상 처리 포함)
+            actors.forEach((a, index) => {
+                if (a.bubbleTimer > 0) {
+                    a.bubbleTimer--;
+                    if (a.bubbleTimer === 0) a.alertBubble = '';
+                }
+
+                let stateSpeedFactor = 1.0;
+                if (a.isDragging) {
+                    stateSpeedFactor = 0; 
+                } else {
+                    switch (a.behaviorState) {
+                        case 'stopped': stateSpeedFactor = 0.03; break;
+                        case 'yielding': stateSpeedFactor = 0.30; break;
+                        case 'passing': stateSpeedFactor = 0.65; break;
+                        case 'normal':
+                        default: stateSpeedFactor = 1.0; break;
+                    }
+                }
+
+                const desiredSpeed = a.baseSpeed * stateSpeedFactor;
+                a.currentSpeed += (desiredSpeed - a.currentSpeed) * 0.1;
+                a.progress += (a.currentSpeed * 0.001);
+
+                // 누적 위상(legPhase) 업데이트: 속도가 점진적으로 줄어들 때 다리가 자연스레 감속하고, 정지 시 안전하게 직립 복귀하도록 연산 조율
+                if (a.legPhase === undefined) a.legPhase = 0;
+                if (a.behaviorState !== 'stopped' && a.currentSpeed > 0.15) {
+                    const swingRate = a.icon === '🏃' ? 0.22 : 0.12;
+                    a.legPhase += a.currentSpeed * swingRate;
+                } else {
+                    // 자연스럽게 정적 직립 정렬 자세로 수렴하도록 감쇄 보정
+                    const currentModPhase = a.legPhase % (Math.PI * 2);
+                    a.legPhase -= currentModPhase * 0.15;
+                }
+
+                if (a.progress > 0.75 && a.behaviorState !== 'normal') {
+                    a.behaviorState = 'normal';
+                }
+                if (a.progress >= 1.0) {
+                    actors.splice(index, 1);
+                    return;
+                }
+            });
+
+            if (statsCooldown > 0) statsCooldown--;
+
+            const riskPercent = (targetA && targetB) ? calculateRisk(targetA, targetB) : 0;
+            smoothedRisk += (riskPercent - smoothedRisk) * 0.07;
+            const displayRisk = Math.floor(smoothedRisk);
+
+            // 종합 대시보드 요약 지표에도 반영
+            const sumRiskEl = document.getElementById('summary-risk-percent');
+            if (sumRiskEl) sumRiskEl.innerText = `${displayRisk}%`;
+
+            updateHUDStats(displayRisk, targetA, targetB);
+        }
+
+        function calculateRisk(a, b) {
+            if (a.icon !== '🏃' && b.icon !== '🏃') {
+                return 0;
+            }
+            if (a.progress > 0.75 || b.progress > 0.75) return 0;
+            const ttcDiff = Math.abs(a.timeToArrival - b.timeToArrival);
+            
+            let risk = 0;
+            const maxDetectDist = 24;
+            if (a.distanceToCorner < maxDetectDist && b.distanceToCorner < maxDetectDist) {
+                const speedFactor = (a.currentSpeed + b.currentSpeed) / 1.5;
+                const distFactor = (maxDetectDist * 2 - (a.distanceToCorner + b.distanceToCorner)) * 4.5;
+                const timeFactor = ttcDiff < 1.5 ? (1.5 - ttcDiff) * 40 : 0;
+                risk = (distFactor + timeFactor) * speedFactor;
+            }
+            return Math.floor(Math.min(100, Math.max(0, risk)));
+        }
+
+        // 사각지대 실시간 세부 데이터 OSD 주입
+        function updateHUDStats(risk, targetA, targetB) {
+            const riskPercentEl = document.getElementById('riskPercent');
+            if (riskPercentEl) riskPercentEl.innerText = `${risk}%`;
+            const riskBar = document.getElementById('riskBar');
+            if (riskBar) riskBar.style.width = `${risk}%`;
+
+            const mapStateText = (state) => {
+                switch (state) {
+                    case 'stopped': return '🛑 긴급 정지';
+                    case 'yielding': return '⚠️ 안전 감속';
+                    case 'passing': return '✔️ 서행 교차';
+                    case 'normal':
+                    default: return '🟢 정상 주행';
+                }
+            };
+
+            if (targetA) {
+                const lta = document.getElementById('lockTypeA');
+                const lsa = document.getElementById('lockStateA');
+                const lda = document.getElementById('lockDistA');
+                if (lta) lta.innerText = `${targetA.title}`;
+                if (lsa) lsa.innerText = `상태: ${mapStateText(targetA.behaviorState)}`;
+                if (lda) lda.innerText = `거리: ${targetA.distanceToCorner.toFixed(1)}m`;
+            } else {
+                const lta = document.getElementById('lockTypeA');
+                const lsa = document.getElementById('lockStateA');
+                const lda = document.getElementById('lockDistA');
+                if (lta) lta.innerText = "스캔 중";
+                if (lsa) lsa.innerText = "상태: -";
+                if (lda) lda.innerText = "거리: -";
+            }
+
+            if (targetB) {
+                const ltb = document.getElementById('lockTypeB');
+                const lsb = document.getElementById('lockStateB');
+                const ldb = document.getElementById('lockDistB');
+                if (ltb) ltb.innerText = `${targetB.title}`;
+                if (lsb) lsb.innerText = `상태: ${mapStateText(targetB.behaviorState)}`;
+                if (ldb) ldb.innerText = `거리: ${targetB.distanceToCorner.toFixed(1)}m`;
+            } else {
+                const ltb = document.getElementById('lockTypeB');
+                const lsb = document.getElementById('lockStateB');
+                const ldb = document.getElementById('lockDistB');
+                if (ltb) ltb.innerText = "스캔 중";
+                if (lsb) lsb.innerText = "상태: -";
+                if (ldb) ldb.innerText = "거리: -";
+            }
+
+            const borderFrame = document.getElementById('cameraDeviceBorder');
+            const radarFrame = document.getElementById('radarDeviceBorder');
+            const badge = document.getElementById('riskLevelBadge');
+            const msgBox = document.getElementById('warningMessageBox');
+            const msgTitle = document.getElementById('warnBoxTitle');
+            const msgDesc = document.getElementById('warnBoxDesc');
+            const audioBadge = document.getElementById('audioWaveBadge');
+
+            if (!borderFrame || !radarFrame) return;
+
+            borderFrame.className = "bg-white border-4 rounded-3xl p-5 shadow-xl flex flex-col gap-3 transition-all duration-300 alert-safe-frame border-slate-200";
+            radarFrame.className = "bg-white border-4 rounded-3xl p-5 shadow-xl flex flex-col gap-3 transition-all duration-300 alert-safe-frame border-slate-200 h-full justify-between";
+
+            if (risk >= 70) {
+                borderFrame.classList.add('alert-danger-frame');
+                radarFrame.classList.add('alert-danger-frame');
+                if (badge) {
+                    badge.innerText = "🚨 CRITICAL COLLISION RISK";
+                    badge.className = "bg-red-500/15 text-red-600 border border-red-500/30 px-2.5 py-0.5 rounded text-[10px] font-black tracking-wider animate-pulse";
+                }
+                if (msgBox) {
+                    msgBox.className = "p-4 rounded-2xl bg-red-50/90 border border-red-200 text-xs flex items-start gap-3 text-red-600 shadow-sm";
+                    msgTitle.innerText = "🚨 복도 긴급 충돌 위험 감지";
+                    msgDesc.innerText = `두 학생이 벽에 가로막힌 채 빠르게 접근하여 충돌 위험이 극도로 감지되었습니다. 일시 정지(🛑) 지침을 학교 AI 복도 안내기에 송출했습니다.`;
+                }
+                if (isSoundEnabled && audioBadge) {
+                    audioBadge.classList.remove('hidden');
+                }
+                playBeepSound(risk);
+            } else if (risk >= 35) {
+                borderFrame.classList.add('alert-warning-frame');
+                radarFrame.classList.add('alert-warning-frame');
+                if (badge) {
+                    badge.innerText = "⚠️ APPROACH CAUTION";
+                    badge.className = "bg-amber-500/10 text-amber-600 border border-amber-500/30 px-2.5 py-0.5 rounded text-[10px] font-black tracking-wider";
+                }
+                if (msgBox) {
+                    msgBox.className = "p-4 rounded-2xl bg-amber-50/90 border border-amber-200 text-xs flex items-start gap-3 text-amber-700 shadow-sm";
+                    msgTitle.innerText = "⚠️ 경고: 복도 코너 양측 접근 중";
+                    msgDesc.innerText = "사각지대 저편에서 뛰어오는 보행 대상을 조기에 파악하고 AI 경고등을 밝혀 서행 유도 수칙을 안내 중입니다.";
+                }
+                if (isSoundEnabled && audioBadge) {
+                    audioBadge.classList.remove('hidden');
+                }
+                playBeepSound(risk);
+            } else {
+                borderFrame.classList.add('alert-safe-frame');
+                radarFrame.classList.add('alert-safe-frame');
+                if (badge) {
+                    badge.innerText = "SAFE MONITORING";
+                    badge.className = "bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 px-2.5 py-0.5 rounded text-[10px] font-black tracking-wider";
+                }
+                if (msgBox) {
+                    msgBox.className = "p-4 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 text-xs flex items-start gap-3 text-emerald-600 transition-all shadow-inner";
+                    msgTitle.innerText = "학교 복도 정상 모니터링";
+                    msgDesc.innerText = "코너 안전 구역 부근에 위협이 되는 속도의 돌진 타겟이 감지되지 않았습니다. 안전 통행 상태 유지 중.";
+                }
+                if (audioBadge) audioBadge.classList.add('hidden');
+            }
+        }
+
+        // -------------------------------------------------------------
+        // 모퉁이 사각지대 전용 3D/2D 레이아웃 드로잉 연산
+        // -------------------------------------------------------------
+        function renderCornerMap() {
+            if (currentTab !== 'corner') return; // 사각지대 탭이 활성화되어 있을 때만 렌더링 구동
+
+            const risk = parseInt(document.getElementById('riskPercent').innerText) || 0;
+
+            // 1. 천장 구조물 건설
+            ctxCorner.fillStyle = '#f1f5f9'; 
+            ctxCorner.fillRect(0, 0, V_WIDTH, 200);
+
+            ctxCorner.strokeStyle = '#cbd5e1';
+            ctxCorner.lineWidth = 1;
+            for (let i = -4; i <= 14; i++) {
+                ctxCorner.beginPath(); ctxCorner.moveTo(400 + i * 40, 0); ctxCorner.lineTo(400 + i * 80, 200); ctxCorner.stroke();
+            }
+
+            // 천장 등기구
+            ctxCorner.fillStyle = '#ffffff'; ctxCorner.strokeStyle = '#e2e8f0'; ctxCorner.lineWidth = 2;
+            ctxCorner.beginPath(); ctxCorner.moveTo(150, 40); ctxCorner.lineTo(190, 43); ctxCorner.lineTo(160, 90); ctxCorner.lineTo(110, 85); ctxCorner.closePath(); ctxCorner.fill(); ctxCorner.stroke();
+            ctxCorner.beginPath(); ctxCorner.moveTo(650, 40); ctxCorner.lineTo(610, 43); ctxCorner.lineTo(640, 90); ctxCorner.lineTo(690, 85); ctxCorner.closePath(); ctxCorner.fill(); ctxCorner.stroke();
+
+            // 2. 바닥 우드타일 렌더링
+            ctxCorner.fillStyle = '#b45309'; 
+            ctxCorner.fillRect(0, 200, V_WIDTH, V_HEIGHT - 200);
+
+            ctxCorner.strokeStyle = '#78350f'; ctxCorner.lineWidth = 1.5;
+            for (let i = -10; i <= 20; i++) {
+                ctxCorner.beginPath(); ctxCorner.moveTo(400 + i * 15, 200); ctxCorner.lineTo(400 + i * 65, V_HEIGHT); ctxCorner.stroke();
+            }
+
+            const glossGrad = ctxCorner.createLinearGradient(0, 200, 0, V_HEIGHT);
+            glossGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+            glossGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.0)');
+            glossGrad.addColorStop(1, 'rgba(255, 255, 255, 0.05)');
+            ctxCorner.fillStyle = glossGrad; ctxCorner.fillRect(0, 200, V_WIDTH, V_HEIGHT - 200);
+
+            // 걸레받이 몰딩
+            ctxCorner.fillStyle = '#0f172a';
+            ctxCorner.beginPath(); ctxCorner.moveTo(0, 230); ctxCorner.lineTo(400, 260); ctxCorner.lineTo(400, 266); ctxCorner.lineTo(0, 236); ctxCorner.closePath(); ctxCorner.fill();
+            ctxCorner.beginPath(); ctxCorner.moveTo(400, 260); ctxCorner.lineTo(800, 230); ctxCorner.lineTo(800, 236); ctxCorner.lineTo(400, 266); ctxCorner.closePath(); ctxCorner.fill();
+
+            // 3. 중앙 벽면 격벽 건설
+            ctxCorner.fillStyle = '#fafafa';
+            ctxCorner.beginPath(); ctxCorner.moveTo(0, 0); ctxCorner.lineTo(400, 0); ctxCorner.lineTo(400, 150); ctxCorner.lineTo(0, 130); ctxCorner.closePath(); ctxCorner.fill();
+            ctxCorner.fillStyle = '#a7f3d0';
+            ctxCorner.beginPath(); ctxCorner.moveTo(0, 130); ctxCorner.lineTo(400, 150); ctxCorner.lineTo(400, 260); ctxCorner.lineTo(0, 230); ctxCorner.closePath(); ctxCorner.fill();
+
+            ctxCorner.fillStyle = '#f3f4f6';
+            ctxCorner.beginPath(); ctxCorner.moveTo(400, 0); ctxCorner.lineTo(800, 0); ctxCorner.lineTo(800, 130); ctxCorner.lineTo(400, 150); ctxCorner.closePath(); ctxCorner.fill();
+            ctxCorner.fillStyle = '#6ee7b7';
+            ctxCorner.beginPath(); ctxCorner.moveTo(400, 150); ctxCorner.lineTo(800, 130); ctxCorner.lineTo(800, 230); ctxCorner.lineTo(400, 260); ctxCorner.closePath(); ctxCorner.fill();
+
+            ctxCorner.fillStyle = '#e2e8f0'; ctxCorner.fillRect(397, 0, 6, 260);
+
+            // 알림 수칙 게시판
+            ctxCorner.fillStyle = '#7c2d12'; ctxCorner.fillRect(230, 80, 110, 75);
+            ctxCorner.fillStyle = '#fef08a'; ctxCorner.fillRect(235, 84, 100, 67);
+            ctxCorner.fillStyle = '#b45309'; ctxCorner.font = 'bold 9px "Noto Sans KR"'; ctxCorner.textAlign = 'center'; ctxCorner.fillText('복도 안전 수칙', 285, 102);
+            ctxCorner.fillStyle = '#ef4444'; ctxCorner.font = 'bold 11px "Noto Sans KR"'; ctxCorner.fillText('뛰지 마세요!', 285, 120);
+            ctxCorner.fillStyle = '#475569'; ctxCorner.font = 'bold 8px "Noto Sans KR"'; ctxCorner.fillText('우측 통행 실천', 285, 136);
+
+            // 상단 AI Sentry LED 경고등 원추형 오버레이
+            const lightConeGrad = ctxCorner.createRadialGradient(400, 50, 10, 400, 340, 180);
+            if (risk >= 70) {
+                lightConeGrad.addColorStop(0, 'rgba(239, 68, 68, 0.45)'); lightConeGrad.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+            } else if (risk >= 35) {
+                lightConeGrad.addColorStop(0, 'rgba(245, 158, 11, 0.35)'); lightConeGrad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+            } else {
+                lightConeGrad.addColorStop(0, 'rgba(16, 185, 129, 0.22)'); lightConeGrad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+            }
+            ctxCorner.fillStyle = lightConeGrad; ctxCorner.beginPath(); ctxCorner.moveTo(400, 50); ctxCorner.lineTo(190, 550); ctxCorner.lineTo(610, 550); ctxCorner.closePath(); ctxCorner.fill();
+
+            // Sentry 박스 유닛 그리기
+            ctxCorner.fillStyle = '#334155'; ctxCorner.fillRect(355, 35, 90, 22);
+            ctxCorner.strokeStyle = risk >= 70 ? '#ef4444' : risk >= 35 ? '#f59e0b' : '#10b981'; ctxCorner.lineWidth = 2; ctxCorner.strokeRect(355, 35, 90, 22);
+            ctxCorner.fillStyle = risk >= 70 ? '#ef4444' : risk >= 35 ? '#f59e0b' : '#10b981'; ctxCorner.beginPath(); ctxCorner.arc(365, 46, 4, 0, Math.PI*2); ctxCorner.fill();
+            ctxCorner.fillStyle = '#ffffff'; ctxCorner.font = 'bold 8px "Rajdhani"'; ctxCorner.textAlign = 'center'; ctxCorner.fillText(risk >= 70 ? 'EMERGENCY' : risk >= 35 ? 'CAUTION' : 'AI ACTIVE', 405, 49);
+
+            ctxCorner.strokeStyle = '#475569'; ctxCorner.lineWidth = 8; ctxCorner.beginPath(); ctxCorner.moveTo(35, 230); ctxCorner.lineTo(35, 30); ctxCorner.stroke();
+            ctxCorner.lineWidth = 1.0; ctxCorner.strokeStyle = 'rgba(0, 0, 0, 0.12)'; ctxCorner.beginPath(); ctxCorner.moveTo(35, 40); ctxCorner.bezierCurveTo(200, 100, 600, 90, 765, 35); ctxCorner.stroke();
+
+            // 사각지대 전용 오디오 동적 파동 드로잉
+            if (risk >= 35 && isSoundEnabled) {
+                ctxCorner.save();
+                ctxCorner.strokeStyle = risk >= 70 ? 'rgba(239, 68, 68, 0.8)' : 'rgba(245, 158, 11, 0.7)';
+                ctxCorner.shadowColor = risk >= 70 ? '#ef4444' : '#f59e0b';
+                ctxCorner.shadowBlur = 10;
+                ctxCorner.lineWidth = 2.5;
+
+                const baseOffset = (Date.now() / 6) % 110;
+                for (let j = 0; j < 3; j++) {
+                    const currentRadius = (baseOffset + j * 35) % 110;
+                    if (currentRadius > 10) {
+                        ctxCorner.beginPath();
+                        ctxCorner.arc(400, 46, currentRadius, 0.25 * Math.PI, 0.75 * Math.PI);
+                        ctxCorner.stroke();
+                    }
+                }
+                ctxCorner.restore();
+            }
+
+            // 사각지대 내 3D 액터 그리기
+            actors.forEach(drawPerspectiveActor);
+            drawTopDownRadar();
+        }
+
+        // 탑다운 레이더 스캔 그리기
+        function drawTopDownRadar() {
+            const w = radarCanvas.width;
+            const h = radarCanvas.height;
+            const cx = w / 2;
+            const cy = h / 2 + 10;
+            const hw = 60; 
+
+            rCtx.fillStyle = '#090d16';
+            rCtx.fillRect(0, 0, w, h);
+
+            rCtx.strokeStyle = 'rgba(148, 163, 184, 0.04)'; rCtx.lineWidth = 1;
+            for (let r = 40; r <= 220; r += 40) {
+                rCtx.beginPath(); rCtx.arc(cx, cy, r, 0, Math.PI * 2); rCtx.stroke();
+            }
+            rCtx.strokeStyle = 'rgba(148, 163, 184, 0.05)'; rCtx.beginPath(); rCtx.moveTo(40, cy); rCtx.lineTo(w - 40, cy); rCtx.moveTo(cx, 10); rCtx.lineTo(cx, h - 10); rCtx.stroke();
+
+            rCtx.fillStyle = '#1e293b';
+            rCtx.fillRect(50, cy - hw, 350, hw * 2); 
+            rCtx.fillRect(cx - hw, cy - hw, hw * 2, 190); 
+
+            rCtx.strokeStyle = '#475569'; rCtx.lineWidth = 1.5;
+            rCtx.beginPath(); 
+            rCtx.moveTo(50, cy - hw); rCtx.lineTo(cx - hw, cy - hw); rCtx.lineTo(cx - hw, 0); 
+            rCtx.moveTo(50, cy + hw); rCtx.lineTo(cx + hw, cy + hw); rCtx.lineTo(cx + hw, h); 
+            rCtx.stroke();
+
+            rCtx.fillStyle = '#0f172a'; 
+            rCtx.fillRect(50, 0, cx - hw - 50, cy - hw);
+            
+            rCtx.fillStyle = '#94a3b8'; rCtx.font = 'bold 10px "Noto Sans KR"'; rCtx.textAlign = 'left'; rCtx.fillText('🏫 교실 벽면 (시야 차단 구역)', 70, 45);
+
+            const angle = (Date.now() * 0.0012) % (Math.PI * 2);
+            const beamGrad = rCtx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+            beamGrad.addColorStop(0, 'rgba(16, 185, 129, 0.15)'); beamGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+            rCtx.fillStyle = beamGrad; rCtx.beginPath(); rCtx.moveTo(cx, cy); rCtx.arc(cx, cy, 240, angle - 0.25, angle + 0.25); rCtx.closePath(); rCtx.fill();
+
+            rCtx.fillStyle = '#f59e0b'; rCtx.beginPath(); rCtx.arc(cx, cy, 8, 0, Math.PI * 2); rCtx.fill(); rCtx.strokeStyle = '#ffffff'; rCtx.lineWidth = 1.5; rCtx.stroke();
+
+            actors.forEach(a => {
+                let ax = cx;
+                let ay = cy;
+                
+                if (a.road === 1) {
+                    if (a.progress <= 0.75) {
+                        const t = a.progress / 0.75;
+                        ax = 100 + (cx - 100) * t;
+                        ay = cy + a.laneOffset * 1.0; 
+                    } else {
+                        const t = (a.progress - 0.75) / 0.25;
+                        ax = cx + a.laneOffset * 1.0;
+                        ay = cy + ((h - 40) - cy) * t;
+                    }
+                } else {
+                    if (a.progress <= 0.75) {
+                        const t = a.progress / 0.75;
+                        ax = cx + a.laneOffset * 1.0; 
+                        ay = (h - 40) - ((h - 40) - cy) * t;
+                    } else {
+                        const t = (a.progress - 0.75) / 0.25;
+                        ax = cx - (cx - 100) * t;
+                        ay = cy + a.laneOffset * 1.0;
+                    }
+                }
+
+                let opacity = 1.0;
+                if (a.progress > 0.90) opacity = 1.0 - (a.progress - 0.90) / 0.10;
+
+                rCtx.save(); rCtx.globalAlpha = opacity;
+                rCtx.fillStyle = a.color; rCtx.beginPath(); rCtx.arc(ax, ay, 13, 0, Math.PI * 2); rCtx.fill(); 
+                rCtx.strokeStyle = '#ffffff'; rCtx.lineWidth = 2.2; rCtx.stroke();
+
+                rCtx.strokeStyle = a.color; rCtx.lineWidth = 1; rCtx.beginPath(); rCtx.arc(ax, ay, 19 + Math.sin(Date.now() * 0.012) * 5, 0, Math.PI * 2); rCtx.stroke(); 
+
+                rCtx.fillStyle = '#ffffff'; rCtx.font = 'bold 12px "Rajdhani"'; rCtx.textAlign = 'center'; rCtx.textBaseline = 'middle'; rCtx.fillText(a.road === 1 ? 'A' : 'B', ax, ay); 
+
+                const speedText = `${(a.currentSpeed * 3.6).toFixed(1)} km/h`;
+                rCtx.font = 'bold 10px "Rajdhani"';
+                const textWidth = rCtx.measureText(speedText).width;
+                const textY = ay - 28 < 15 ? ay + 24 : ay - 28; 
+
+                rCtx.fillStyle = 'rgba(15, 23, 42, 0.85)'; rCtx.strokeStyle = a.color; rCtx.lineWidth = 1.2;
+                rCtx.beginPath(); rCtx.roundRect(ax - textWidth / 2 - 5, textY - 2, textWidth + 10, 16, 4); rCtx.fill(); rCtx.stroke();
+                rCtx.fillStyle = '#ffffff'; rCtx.textAlign = 'center'; rCtx.textBaseline = 'top'; rCtx.fillText(speedText, ax, textY);
+                rCtx.restore();
+            });
+        }
+
+        // 사각지대 정밀 관제 내 보행자 3D 렌더링
+        function drawPerspectiveActor(a) {
+            const pos = getActorXY(a);
+            
+            let scale = 0.55; 
+            if (a.progress <= 0.75) {
+                scale = 0.55 + (a.progress / 0.75) * 1.10; 
+            } else {
+                scale = 1.65 - ((a.progress - 0.75) / 0.25) * 1.10; 
+            }
+
+            ctxCorner.save();
+            let opacity = 1.0;
+            if (a.progress > 0.90) opacity = 1.0 - (a.progress - 0.90) / 0.10;
+            ctxCorner.globalAlpha = opacity;
+
+            const isRunningNow = (a.icon === '🏃');
+
+            // 고속 이동 시 잔상 드로잉
+            if (isRunningNow && a.progress > 0.05) {
+                const trailSteps = [0.03, 0.06]; 
+                trailSteps.forEach((step, i) => {
+                    ctxCorner.save();
+                    const trailProgress = Math.max(0, a.progress - step);
+                    const pLine = a.road === 1 ? PATH_LEFT : PATH_RIGHT;
+                    let trailBase = { x: 0, y: 0 };
+                    
+                    if (trailProgress <= 0.75) {
+                        const t = trailProgress / 0.75;
+                        trailBase.x = pLine.start.x + (pLine.mid.x - pLine.start.x) * t;
+                        trailBase.y = pLine.start.y + (pLine.mid.y - pLine.start.y) * t;
+                    } else {
+                        const t = (trailProgress - 0.75) / 0.25;
+                        trailBase.x = pLine.mid.x + (pLine.end.x - pLine.mid.x) * t;
+                        trailBase.y = pLine.mid.y + (pLine.end.y - pLine.mid.y) * t;
+                    }
+                    
+                    const depthFactor = 0.4 + trailProgress * 0.6;
+                    let trailX = 0, trailY = 0;
+                    if (a.road === 1) {
+                        trailX = trailBase.x + a.laneOffset * depthFactor * 0.7;
+                        trailY = trailBase.y - a.laneOffset * depthFactor * 0.5;
+                    } else {
+                        trailX = trailBase.x + a.laneOffset * depthFactor * 0.7;
+                        trailY = trailBase.y + a.laneOffset * depthFactor * 0.5;
+                    }
+
+                    const trailScale = (trailProgress <= 0.75) 
+                        ? (0.55 + (trailProgress / 0.75) * 1.10) 
+                        : (1.65 - ((trailProgress - 0.75) / 0.25) * 1.10);
+
+                    ctxCorner.translate(trailX, trailY);
+                    ctxCorner.globalAlpha = opacity * (0.23 - i * 0.11);
+                    ctxCorner.fillStyle = a.color;
+                    ctxCorner.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctxCorner.lineWidth = 1 * trailScale;
+                    
+                    const tHeight = 75 * trailScale;
+                    const tHeadRadius = 10 * trailScale;
+                    
+                    ctxCorner.beginPath();
+                    ctxCorner.arc(0, -tHeight, tHeadRadius, 0, Math.PI * 2);
+                    ctxCorner.fill();
+                    
+                    ctxCorner.beginPath();
+                    ctxCorner.ellipse(0, -tHeight / 2, 11 * scale, 25 * scale, 0, 0, Math.PI * 2);
+                    ctxCorner.fill();
+                    ctxCorner.restore();
+                });
+            }
+
+            // 인체 메쉬 렌더링
+            ctxCorner.save();
+            ctxCorner.translate(pos.x, pos.y);
+            ctxCorner.fillStyle = a.color; ctxCorner.strokeStyle = '#ffffff'; ctxCorner.lineWidth = 1.8 * scale;
+
+            ctxCorner.beginPath();
+            if (a.type === 'student') {
+                const height = 75 * scale; const headRadius = 10 * scale;
+                ctxCorner.arc(0, -height, headRadius, 0, Math.PI * 2); ctxCorner.fill(); 
+
+                ctxCorner.beginPath(); 
+                ctxCorner.ellipse(0, -height / 2, 12 * scale, 26 * scale, 0, 0, Math.PI * 2); ctxCorner.fill(); 
+
+                const swingMultiplier = isRunningNow ? 1.5 : 1.0;
+                
+                // Date.now() 주파수 오버랩 방식에서 누적 legPhase 필드를 읽어 들여 다리가 부드럽게 감속 및 정지하도록 변경
+                const stride = (a.behaviorState === 'stopped' || a.currentSpeed < 0.15) 
+                    ? 0 
+                    : Math.sin(a.legPhase || 0) * 11 * scale * swingMultiplier;
+                
+                ctxCorner.lineWidth = 5 * scale; ctxCorner.strokeStyle = a.color;
+                ctxCorner.beginPath(); 
+                ctxCorner.moveTo(-4 * scale, -12 * scale); ctxCorner.lineTo(-4 * scale - stride, 0);
+                ctxCorner.moveTo(4 * scale, -12 * scale); ctxCorner.lineTo(4 * scale + stride, 0); 
+                ctxCorner.stroke();
+            }
+            ctxCorner.restore();
+
+            // Bounding Box 오버레이
+            ctxCorner.save();
+            ctxCorner.translate(pos.x, pos.y);
+            const bWidth = 75 * scale; const bHeight = 115 * scale; const topY = -bHeight + 5 * scale;
+
+            let hudColor = '#10b981';
+            if (a.behaviorState === 'stopped') hudColor = '#ef4444';
+            else if (a.behaviorState === 'yielding') hudColor = '#f59e0b';
+            else if (a.behaviorState === 'passing') hudColor = '#2563eb';
+
+            const isBlinkingFrame = (isRunningNow && Math.floor(Date.now() / 150) % 2 === 0);
+            if (isRunningNow) {
+                hudColor = isBlinkingFrame ? '#ef4444' : '#f59e0b';
+            }
+
+            ctxCorner.strokeStyle = hudColor; ctxCorner.lineWidth = isRunningNow ? 2.5 : 1.8;
+            const tick = 15 * scale;
+            ctxCorner.beginPath(); ctxCorner.moveTo(-bWidth/2, topY + tick); ctxCorner.lineTo(-bWidth/2, topY); ctxCorner.lineTo(-bWidth/2 + tick, topY); ctxCorner.stroke();
+            ctxCorner.beginPath(); ctxCorner.moveTo(bWidth/2, topY + tick); ctxCorner.lineTo(bWidth/2, topY); ctxCorner.lineTo(bWidth/2 - tick, topY); ctxCorner.stroke();
+            ctxCorner.beginPath(); ctxCorner.moveTo(-bWidth/2, 10 - tick); ctxCorner.lineTo(-bWidth/2, 10); ctxCorner.lineTo(-bWidth/2 + tick, 10); ctxCorner.stroke();
+            ctxCorner.beginPath(); ctxCorner.moveTo(bWidth/2, 10 - tick); ctxCorner.lineTo(bWidth/2, 10); ctxCorner.lineTo(bWidth/2 - tick, 10); ctxCorner.stroke();
+
+            ctxCorner.fillStyle = a.behaviorState === 'stopped' ? 'rgba(239, 68, 68, 0.04)' : 'rgba(16, 185, 129, 0.01)';
+            ctxCorner.fillRect(-bWidth/2, topY, bWidth, bHeight);
+
+            // 레이블 텍스트 그리기
+            ctxCorner.fillStyle = isRunningNow ? '#ef4444' : (a.behaviorState === 'stopped' ? '#dc2626' : '#0f172a');
+            ctxCorner.fillRect(-bWidth/2, topY - 14 * scale, bWidth + 24 * scale, 13 * scale);
+            ctxCorner.fillStyle = '#ffffff'; ctxCorner.font = `bold ${8 * scale}px "Rajdhani"`; ctxCorner.textAlign = 'left';
+            
+            const speedKmH = (a.currentSpeed * 3.6).toFixed(1);
+            const tagTitle = isRunningNow ? `🏃 FAST ${speedKmH}km/h` : `🚶 WALK ${speedKmH}km/h`;
+            ctxCorner.fillText(tagTitle, -bWidth/2 + 3 * scale, topY - 4 * scale);
+
+            // 말풍선 오버레이
+            if (a.alertBubble) {
+                ctxCorner.fillStyle = '#ffffff'; ctxCorner.strokeStyle = hudColor; ctxCorner.lineWidth = 2;
+                const bubW = 85 * scale; const bubH = 22 * scale; const bubY = topY - 44 * scale;
+                ctxCorner.beginPath(); ctxCorner.roundRect(-bubW/2, bubY, bubW, bubH, 6 * scale); ctxCorner.fill(); ctxCorner.stroke();
+                ctxCorner.fillStyle = '#ffffff'; ctxCorner.beginPath(); ctxCorner.moveTo(-5 * scale, bubY + bubH); ctxCorner.lineTo(0, bubY + bubH + 6 * scale); ctxCorner.lineTo(5 * scale, bubY + bubH); ctxCorner.fill();
+                ctxCorner.strokeStyle = hudColor; ctxCorner.beginPath(); ctxCorner.moveTo(-5 * scale, bubY + bubH); ctxCorner.lineTo(0, bubY + bubH + 6 * scale); ctxCorner.lineTo(5 * scale, bubY + bubH); ctxCorner.stroke();
+                ctxCorner.fillStyle = '#0f172a'; ctxCorner.font = `bold ${9 * scale}px "Noto Sans KR"`; ctxCorner.textAlign = 'center'; ctxCorner.textBaseline = 'middle'; ctxCorner.fillText(a.alertBubble, 0, bubY + bubH / 2);
+            }
+
+            ctxCorner.restore();
+            ctxCorner.restore();
+        }
+    </script>
+</body>
+</html>
